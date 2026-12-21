@@ -1,0 +1,17 @@
+{
+  "name": "kotoba-extension",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@fontsource/barlow": "^5.3.1",
+    "@huggingface/transformers": "^4.3.2",
+    "@sglkc/kuromoji": "^1.1.0",
+    "esbuild": "^0.28.2",
+    "pdfmarkdown-ppocrv5-models": "*"
+  },
+  "description": "Extensión para aprender japonés con anime, videos y música: subtítulos japonés/español, furigana, desglose gramatical, Jimaku, Anki",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test-lib.mjs && node test-grammar.mjs"
+  }
+}

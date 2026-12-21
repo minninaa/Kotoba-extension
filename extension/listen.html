@@ -1,0 +1,9 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Kotoba: escuchar el audio</title><link rel="stylesheet" href="shared.css">
+<style>body{margin:0;padding:18px;background:var(--paper);font-size:15px}h1{font-size:18px;margin:0 0 6px}p{margin:0 0 10px}.a{display:grid;gap:8px;margin:12px 0}#st{font-weight:600;margin-top:10px}ul{list-style:none;margin:10px 0 0;padding:0;max-height:260px;overflow:auto}li{border-top:1px solid var(--line);padding:6px 0;font:17px var(--ja)}small{color:var(--soft)}ol{padding-left:20px;margin:6px 0 10px}</style>
+<body class="kt"><h1>Escuchar el audio del capítulo</h1>
+<p>Para sitios protegidos como Crunchyroll: escucho lo que suena en tu computador sin tocar la pestaña del video, y cada frase aparece en el reproductor y queda guardada.</p>
+<div class="a"><button class="btn main" id="sys">Usar el audio del sistema (recomendado)</button><small>El navegador te pedirá qué compartir: elige <b>Pantalla completa</b> y activa <b>«Compartir audio del sistema»</b>. Solo uso el sonido; la imagen se descarta al instante. Disponible en Windows y ChromeOS; en Mac usa el micrófono.</small>
+<button class="btn" id="mic">Usar el micrófono</button><small>Si tu equipo no deja compartir el audio del sistema. Sube el volumen y evita ruido alrededor.</small>
+<button class="btn" id="stop" hidden>Dejar de escuchar</button></div>
+<p id="st" role="status"></p><ul id="out"></ul><p><small>Deja esta ventana abierta (puedes minimizarla) mientras ves el capítulo.</small></p>
+<script type="module" src="listen.js"></script></body></html>

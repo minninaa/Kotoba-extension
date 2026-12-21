@@ -1,0 +1,68 @@
+KOTOBA: japonés con anime, videos y música
+Extensión para Brave y Opera GX (también funciona en Opera, Chrome, Edge y Vivaldi).
+
+────────────────────────────────────────
+INSTALAR EN WINDOWS (Brave)
+1. Haz clic derecho en kotoba-brave.zip → «Extraer todo…» y elige una carpeta
+   que no vayas a borrar (por ejemplo Documentos\Kotoba).
+2. Abre Brave y escribe en la barra de direcciones:  brave://extensions
+3. Activa «Modo de desarrollador» (interruptor arriba a la derecha).
+4. Pulsa «Cargar extensión sin empaquetar» y elige la carpeta «kotoba»
+   (la que contiene el archivo manifest.json).
+5. Fija el icono: pulsa la pieza de rompecabezas de la barra de Brave y el alfiler junto a Kotoba.
+
+INSTALAR EN OPERA GX (Windows o Mac)
+1. Descomprime el zip en una carpeta fija, igual que arriba.
+2. Abre Opera GX y escribe en la barra de direcciones:  opera://extensions
+3. Activa «Modo de desarrollador» (arriba a la derecha).
+4. Pulsa «Cargar desempaquetada» y elige la carpeta «kotoba».
+5. Fija el icono: pulsa el cubo de extensiones junto a la barra de direcciones y el alfiler de Kotoba.
+Notas para Opera GX:
+- Si usas GX Control con límite de RAM o CPU, la voz y la lectura de carteles pueden ir más lentas.
+  Para transcribir un capítulo completo conviene subir o desactivar esos límites.
+- Los atajos se cambian en opera://extensions/shortcuts
+- La aceleración por hardware está en Configuración → Navegador → Sistema.
+
+INSTALAR EN MAC (Brave)
+1. Haz doble clic en kotoba-brave.zip: se crea la carpeta «kotoba».
+   Muévela a un lugar fijo, por ejemplo Documentos.
+2. Abre Brave → brave://extensions
+3. Activa «Modo de desarrollador».
+4. «Cargar extensión sin empaquetar» → elige la carpeta «kotoba».
+   En Mac los atajos usan la tecla ⌥ Option en vez de Alt.
+
+INSTALAR EN LINUX (Brave)
+1. Descomprime:  unzip kotoba-brave.zip -d ~/Kotoba
+2. brave://extensions → «Modo de desarrollador» → «Cargar extensión sin empaquetar»
+   → elige ~/Kotoba/kotoba
+
+CELULARES Y TABLETS
+Brave y Opera GX para Android, iPhone y iPad no permiten instalar extensiones, así
+que Kotoba solo funciona en el navegador de computador (Windows, Mac, Linux o ChromeOS).
+
+────────────────────────────────────────
+ACTUALIZAR A UNA VERSIÓN NUEVA
+Reemplaza el contenido de la carpeta «kotoba» por el nuevo y pulsa el botón de
+recargar (flecha circular) de Kotoba en brave://extensions u opera://extensions. Tu historial, palabras
+y favoritos se conservan. No pulses «Quitar»: eso borra tu biblioteca.
+
+No borres ni muevas la carpeta después de instalar: Brave la usa directamente.
+Al abrir Brave puede aparecer un aviso sobre extensiones en modo de desarrollador;
+es normal para extensiones instaladas desde una carpeta.
+
+PRIMEROS PASOS
+- Al instalar se abre la biblioteca en «Ayuda y ajustes».
+- Botón ? en el icono de Kotoba o en el panel あ del reproductor: atajos de teclado.
+- Atajos: Alt+J subtítulos, Alt+C carteles, Alt+A escuchar audio, Alt+R modo lectura,
+  Alt+clic consultar una palabra. Se cambian en brave://extensions/shortcuts (en Opera: opera://extensions/shortcuts)
+- Opcional: Anki con el complemento AnkiConnect (código 2055492159) para enviar cartas.
+- Opcional: clave gratuita de jimaku.cc para el japonés de cada capítulo de anime.
+
+────────────────────────────────────────
+DATOS Y LICENCIAS
+JMdict y KANJIDIC2, (c) EDRDG, CC BY-SA 4.0 (https://www.edrdg.org/edrdg/licence.html);
+selección y significados en inglés vía @langle/ja y @langle/ja-en, CC BY-SA 4.0; niveles
+JLPT de tanos.co.uk vía open-anki-jlpt-decks; frecuencias de FrequencyWords, CC BY-SA 4.0.
+Los archivos de la carpeta data son una adaptación y conservan la licencia CC BY-SA 4.0.
+kuromoji.js y PP-OCRv5: Apache 2.0. IPADIC: licencia NAIST. ONNX Runtime: MIT.
+Transformers.js: Apache 2.0. Barlow: OFL.

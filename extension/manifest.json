@@ -1,0 +1,111 @@
+{
+  "manifest_version": 3,
+  "name": "Kotoba: japonés con anime, videos y música",
+  "short_name": "Kotoba",
+  "version": "1.0.0",
+  "minimum_chrome_version": "122",
+  "description": "Subtítulos y letras en japonés y español, desglose de cada frase, lectura de carteles y una biblioteca con todo lo que vas aprendiendo.",
+  "icons": {
+    "16": "icons/16.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/16.png",
+      "48": "icons/48.png",
+      "128": "icons/128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "webRequest",
+    "storage",
+    "unlimitedStorage",
+    "offscreen",
+    "tabCapture",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://m.youtube.com/*"
+      ],
+      "js": [
+        "page-yt.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://open.spotify.com/*",
+        "https://music.apple.com/*",
+        "https://beta.music.apple.com/*",
+        "https://music.youtube.com/*",
+        "https://www.deezer.com/*",
+        "https://listen.tidal.com/*",
+        "https://tidal.com/*",
+        "https://soundcloud.com/*",
+        "https://music.amazon.com/*",
+        "https://music.amazon.es/*",
+        "https://music.amazon.com.mx/*",
+        "https://music.amazon.co.jp/*"
+      ],
+      "js": [
+        "page-media.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true,
+      "match_origin_as_fallback": false
+    }
+  ],
+  "commands": {
+    "toggle": {
+      "suggested_key": {
+        "default": "Alt+J"
+      },
+      "description": "Mostrar u ocultar subtítulos"
+    },
+    "signs": {
+      "suggested_key": {
+        "default": "Alt+C"
+      },
+      "description": "Leer carteles en pantalla"
+    },
+    "listen": {
+      "suggested_key": {
+        "default": "Alt+A"
+      },
+      "description": "Escuchar el audio en japonés"
+    },
+    "read": {
+      "suggested_key": {
+        "default": "Alt+R"
+      },
+      "description": "Modo lectura: clic en palabras de la página"
+    }
+  }
+}
