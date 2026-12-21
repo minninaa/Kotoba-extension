@@ -3,12 +3,12 @@
 Opera GX está construido sobre Chromium, así que usa la misma extensión que Brave.
 
 ## 1. Descargar
-Descarga **`kotoba-extension-aprender-japones-anime-brave-opera-gx.zip`** desde [Releases](../../../releases/latest) y descomprímelo en una carpeta fija (por ejemplo `Documentos\Kotoba`).
+Descarga **[Kotoba (.zip)](https://github.com/minninaa/kotoba/archive/refs/heads/main.zip)** y descomprímelo en una carpeta fija (por ejemplo `Documentos\Kotoba`).
 
 ## 2. Cargar en Opera GX
 1. Escribe en la barra de direcciones: `opera://extensions`
 2. Activa **«Modo de desarrollador»** (arriba a la derecha).
-3. Pulsa **«Cargar desempaquetada»** y elige la carpeta **`kotoba`**.
+3. Pulsa **«Cargar desempaquetada»** y elige la carpeta **`extension`** (dentro de `kotoba-main`).
 4. Pulsa el **cubo de extensiones** junto a la barra de direcciones y fija Kotoba con el alfiler.
 
 ## Recomendaciones para Opera GX

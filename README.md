@@ -8,7 +8,7 @@
 
 ## Descargar
 
-**[⬇ Descargar la última versión (.zip)](../../releases/latest)** · Instalación en 1 minuto: [Brave](docs/instalar-kotoba-en-brave.md) · [Opera GX](docs/instalar-kotoba-en-opera-gx.md) · [Chrome, Edge y Vivaldi](docs/instalar-kotoba-en-chrome-edge.md)
+**[⬇ Descargar Kotoba (.zip)](https://github.com/minninaa/kotoba/archive/refs/heads/main.zip)** (descomprime y usa la carpeta **`extension`**) · Instalación en 1 minuto: [Brave](docs/instalar-kotoba-en-brave.md) · [Opera GX](docs/instalar-kotoba-en-opera-gx.md) · [Chrome, Edge y Vivaldi](docs/instalar-kotoba-en-chrome-edge.md)
 
 Solo para navegadores de computador (Windows, Mac, Linux, ChromeOS). Los navegadores de celular no permiten extensiones.
 
