@@ -2,13 +2,13 @@
 
 **Kotoba** (言葉, «palabra») es una extensión gratuita para **Brave, Opera GX, Chrome y Edge** que convierte cualquier anime, video de YouTube o canción en una clase de japonés. Muestra **subtítulos en japonés con furigana arriba y en español abajo**, explica **cada palabra, partícula, conjugación y tiempo verbal**, traduce **carteles, chats y letreros** de la pantalla, y guarda todo en una **biblioteca de estudio** con filtros por **JLPT N5 a N1**, frecuencia, hiragana, katakana y kanji, lista para exportar a **Anki**.
 
-> Funciona con **Crunchyroll** (vía subtítulos de [Jimaku](https://jimaku.cc)), **YouTube**, **YouTube Music**, **Spotify**, **Apple Music** y cualquier página con video o texto en japonés.
+> Funciona con **Crunchyroll**, sitios de anime con reproductores incrustados (por ejemplo AnimeAV1), (vía subtítulos de [Jimaku](https://jimaku.cc)), **YouTube**, **YouTube Music**, **Spotify**, **Apple Music** y cualquier página con video o texto en japonés.
 
 ![Subtítulos en japonés con furigana y español debajo en Crunchyroll](docs/img/subtitulos-japones-espanol-crunchyroll-jimaku.png)
 
 ## Descargar
 
-**[⬇ Descargar Kotoba (.zip)](https://github.com/minninaa/kotoba/archive/refs/heads/main.zip)** (descomprime y usa la carpeta **`extension`**) · Instalación en 1 minuto: [Brave](docs/instalar-kotoba-en-brave.md) · [Opera GX](docs/instalar-kotoba-en-opera-gx.md) · [Chrome, Edge y Vivaldi](docs/instalar-kotoba-en-chrome-edge.md)
+**[⬇ Descargar Kotoba (.zip)](https://github.com/minninaa/Kotoba-extension/archive/refs/heads/main.zip)** (descomprime y usa la carpeta **`extension`**) · Instalación en 1 minuto: [Brave](docs/instalar-kotoba-en-brave.md) · [Opera GX](docs/instalar-kotoba-en-opera-gx.md) · [Chrome, Edge y Vivaldi](docs/instalar-kotoba-en-chrome-edge.md)
 
 Solo para navegadores de computador (Windows, Mac, Linux, ChromeOS). Los navegadores de celular no permiten extensiones.
 

@@ -1,5 +1,5 @@
 KOTOBA: japonés con anime, videos y música
-Si descargaste desde GitHub, la carpeta a elegir se llama «extension» (dentro de kotoba-main).
+Si descargaste desde GitHub, la carpeta a elegir se llama «extension» (dentro de Kotoba-extension-main).
 Extensión para Brave y Opera GX (también funciona en Opera, Chrome, Edge y Vivaldi).
 
 ────────────────────────────────────────

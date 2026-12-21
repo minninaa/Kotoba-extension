@@ -19,7 +19,7 @@ let cur = null, curKey = '', flash = null, signs = [], panel = null, asr = '', h
 /* ---------- Reproductor ---------- */
 // El video que el usuario mueve (play, pausa, adelantar) es el del capítulo, aunque haya otros en la página.
 let touched = null;
-for (const t of ['seeked', 'play', 'pause', 'ratechange', 'volumechange']) document.addEventListener(t, e => { if (e.target instanceof HTMLVideoElement && e.isTrusted) touched = e.target; }, true);
+for (const t of ['seeked', 'play', 'pause', 'ratechange', 'volumechange']) document.addEventListener(t, e => { if (e.target instanceof HTMLVideoElement && e.isTrusted && (t !== 'play' || navigator.userActivation?.isActive)) touched = e.target; }, true); // un avance que arranca solo no cuenta
 /** Avances y fondos animados: en bucle, o cortos y sin sonido. No son el capítulo. */
 const isPreview = v => v !== touched && (v.loop || (v.muted && v.autoplay && !v.controls) || (v.duration > 0 && v.duration < 90 && v.muted));
 function findVideo() {
@@ -79,7 +79,8 @@ function pageMeta() {
   if (cr && show) return { ...v, kind: 'anime', series: show, season: +cr[1] || 1, episode: +cr[2], title: cr[3] };
   const nf = document.querySelector('[data-uia="video-title"]');
   if (nf?.querySelector('h4')) { const sp = [...nf.querySelectorAll('span')].map(x => x.textContent), n = /(\d+)/.exec(sp[0] || ''); return { ...v, id: u.host + u.pathname, kind: 'anime', series: nf.querySelector('h4').textContent, season: null, episode: n ? +n[1] : null, title: sp[1] || '' }; }
-  const p = parseTitle(document.title || metaTag('og:title'));
+  const label = location.hostname.replace(/^www\./, '').split('.')[0], clean = (document.title || metaTag('og:title')).replace(new RegExp(`\\s*[-|–—·•]\\s*[^-|–—·•]*${label.replace(/[^\w]/g, '')}[^-|–—·•]*$`, 'i'), '');
+  const p = parseTitle(clean);
   return { ...v, ...p, channel: p.kind === 'video' ? v.site : '' };
 }
 async function identify() {
@@ -157,6 +158,12 @@ function autoAlign() {
   const o = alignOffset(ja, es, 300); if (o == null || o === jaOff) return;
   setOff(o, 'Sincronicé con los subtítulos del sitio');
 }
+let fullFailed = '';
+// Sitios cuyo video ya trae el español dibujado: se muestra solo el japonés, arriba.
+let hardHosts = []; chrome.storage.local.get('hardsub').then(r => { hardHosts = r.hardsub || []; });
+const hard = () => !!vid && hardHosts.includes(vid.site);
+const posKey = () => hard() ? 'posTop' : 'pos';
+function toggleHard() { const s = vid.site, on = !hardHosts.includes(s); hardHosts = on ? [...hardHosts, s] : hardHosts.filter(x => x !== s); chrome.storage.local.set({ hardsub: hardHosts }); draw(); toast(on ? 'Listo: en este sitio muestro solo el japonés, arriba. Puedes arrastrarlo.' : 'Vuelvo a mostrar japonés y español abajo.'); }
 let prog = null, bgRun = false, jimakuTried = '', stall = [0, 0], sysAsr = false;
 let presaved = '', nojaWarned = false, al = null, alFailed = null, fullAsked = '', fullState = '', loadedAt = 0;
 function addHeard(t, end, text) {
@@ -196,7 +203,7 @@ function onFull(m) {
   else if (m.state === 'start') { prog = { label: `Transcribiendo el capítulo: 0 de ${m.total} frases`, pct: 0 }; fullState = `Transcribiendo 0 de ${m.total}`; toast(`Transcribiendo ${m.total} frases habladas en segundo plano. Puedes seguir viendo.`); }
   else if (m.state === 'progress') { prog = { label: `Transcribiendo el capítulo: ${m.done} de ${m.total} frases`, pct: m.done / m.total * 100 }; fullState = `Transcribiendo ${m.done} de ${m.total}`; if (m.line) addHeard(m.line.t, m.line.end, m.line.text); }
   else if (m.state === 'done') { prog = null; fullState = 'Capítulo completo transcrito'; toast('Capítulo completo transcrito: todas las frases y palabras ya están en tu biblioteca.'); }
-  else if (m.state === 'error') { prog = null; fullState = ''; toast(m.error + ' Lo transcribo mientras lo ves.'); }
+  else if (m.state === 'error') { prog = null; fullState = ''; fullFailed = vid.id; toast(m.error + ' Lo transcribo mientras lo ves.'); }
 }
 function startBg() {
   if (!media?.el) return toast('No encontré el video en esta página.');
@@ -312,9 +319,9 @@ function build() {
   const subs = $('.subs');
   subs.addEventListener('pointerdown', e => {
     if (!e.target.closest('.box') || e.button) return;
-    const y = e.clientY, p = S.pos; let moved = false; e.preventDefault();
-    const mv = ev => { if (Math.abs(ev.clientY - y) > 4) moved = true; if (moved) { S.pos = Math.max(0, Math.min(88, p - (ev.clientY - y) / rect.height * 100)); place(lastNat); } };
-    const up = ev => { removeEventListener('pointermove', mv, true); removeEventListener('pointerup', up, true); if (moved) setSettings({ pos: Math.round(S.pos) }); else { const w = root.elementFromPoint(ev.clientX, ev.clientY)?.closest?.('.w'); openPanel('line', { line: cur, k: w?.dataset.k }); } };
+    const y = e.clientY, k = posKey(), p = S[k]; let moved = false; e.preventDefault();
+    const mv = ev => { if (Math.abs(ev.clientY - y) > 4) moved = true; if (moved) { S[k] = Math.max(0, Math.min(88, p - (ev.clientY - y) / rect.height * 100)); place(lastNat); } };
+    const up = ev => { removeEventListener('pointermove', mv, true); removeEventListener('pointerup', up, true); if (moved) setSettings({ [k]: Math.round(S[k]) }); else { const w = root.elementFromPoint(ev.clientX, ev.clientY)?.closest?.('.w'); openPanel('line', { line: cur, k: w?.dataset.k }); } };
     addEventListener('pointermove', mv, true); addEventListener('pointerup', up, true);
   });
   subs.addEventListener('mouseover', e => { const w = e.target.closest('.w'); if (w) tip(w); });
@@ -341,12 +348,12 @@ function draw() {
   box.innerHTML = h`<div class="box"><p class="ja ${ws && S.furigana ? '' : 'plain'}" lang="ja">${ws ? ws.map(w => w.punct ? w.s : h`<span class="w l${w.lv}" data-k="${w.k}">${S.furigana ? ruby(w.furi) : w.s}</span>`) : cur.ja}</p>${S.romaji && ws ? h`<p class="ro">${ws.filter(w => !w.punct).map(w => w.romaji).join(' ')}</p>` : ''}<p class="es"></p></div>`;
   drawEs(); place(lastNat);
 }
-function drawEs() { const p = $('.es'); if (p) { const on = S.showEs && !(S.mode === 'above' && lastNat?.rect); p.textContent = on ? cur.es || '' : ''; p.hidden = !on || !cur.es; } }
+function drawEs() { const p = $('.es'); if (p) { const on = S.showEs && !hard() && !(S.mode === 'above' && lastNat?.rect); p.textContent = on ? cur.es || '' : ''; p.hidden = !on || !cur.es; } }
 let lastNat = null;
 function place(nat) {
   if (!rect) { const p = $('.panel'); if (p) p.style.cssText = `top:14px;right:14px;max-height:${innerHeight - 28}px`; return; }
   const b = $('.subs'), k = Math.max(13, Math.min(rect.height * 0.055, rect.width * 0.042)), song = media?.music;
-  let bottom = innerHeight - rect.bottom + rect.height * S.pos / 100 + (song ? 90 : 0);
+  let bottom = innerHeight - rect.bottom + rect.height * S[posKey()] / 100 + (song ? 90 : 0);
   if (S.mode === 'above' && nat?.rect) bottom = innerHeight - nat.rect.top + 6 + (S.pos - DEFAULTS.pos) / 100 * rect.height;
   b.style.cssText = `left:${rect.left}px;width:${rect.width}px;bottom:${Math.max(0, Math.min(innerHeight - 40, bottom))}px;--fs:${k * S.size / 100}px;--fs2:${k * 0.72 * S.sizeEs / 100}px;--bg:${S.bg / 100}`;
   const f = $('.fab'), top = Math.max(0, rect.top) + 14, right = Math.max(0, innerWidth - rect.right) + 14;
@@ -377,6 +384,7 @@ async function openPanel(kind, arg) {
         <div class="acts"><button class="btn main" data-a="autosync">Sincronizar automáticamente</button><button class="btn" data-a="pick">Elegir la frase que se oye ahora</button></div>
         <p style="margin:0 0 6px;color:var(--soft)">Ajuste fino: si el japonés aparece antes de que hablen, pulsa «Más tarde».</p>
         <div class="acts">${[-5, -1, -0.5].map(d => h`<button class="btn" data-a="off" data-d="${d}">Más temprano ${String(-d).replace('.', ',')} s</button>`)}${[0.5, 1, 5].map(d => h`<button class="btn" data-a="off" data-d="${d}">Más tarde ${String(d).replace('.', ',')} s</button>`)}<button class="btn" data-a="off" data-d="0">Restablecer</button></div>` : ''}
+      ${vid?.kind !== 'song' ? h`<div class="acts"><button class="btn" data-a="hard">${hard() ? 'Mostrar también el español de Kotoba' : 'Este video ya trae español: solo japonés arriba'}</button></div>` : ''}
       <h4>Acciones</h4>
       <div class="acts"><button class="btn" data-a="study">Estudiar el capítulo completo</button><button class="btn" data-a="on">${S.on ? 'Ocultar subtítulos' : 'Mostrar subtítulos'}</button>${media?.music ? '' : h`<button class="btn" data-a="signs">Leer carteles</button>`}<button class="btn" data-a="region">Leer una zona</button>${vid?.kind === 'anime' ? h`<button class="btn" data-a="jimaku">Subtítulos de Jimaku</button>` : ''}<button class="btn" data-a="file">Cargar ${vid?.kind === 'song' ? 'letra .lrc' : 'subtítulos'}</button>${vid?.kind === 'song' ? h`<button class="btn" data-a="lyrics">Buscar letra</button>` : ''}<button class="btn" data-a="lines">Ver todas las líneas</button><button class="btn" data-a="lib">Abrir biblioteca</button></div>
 
@@ -440,6 +448,7 @@ async function act(b, arg) {
   else if (a === 'signs') { closePanel(); readSigns(); } else if (a === 'file') $('input[type=file]').click();
   else if (a === 'lines') openPanel('lines'); else if (a === 'lib') call('library', { hash: panel === 'help' ? '#ayuda' : vid ? '#ver/' + encodeURIComponent(vid.id) : '' });
   else if (a === 'help') openPanel('help');
+  else if (a === 'hard') { toggleHard(); openPanel('menu'); }
   else if (a === 'paste') openPanel('paste');
   else if (a === 'sysopen') { closePanel(); call('sysListen').catch(e => toast(e.message)); }
   else if (a === 'pickimg') $('input.img').click();
@@ -676,7 +685,7 @@ async function tick() {
   const needAudio = !ja.length && !plain && vid.kind !== 'song' && Date.now() - loadedAt > 4000;
   if (ja.length || plain || !S.autoListen) stopAl();
   else if (needAudio && asr !== 'on') {
-    if (direct()) { if (fullAsked !== vid.id) transcribeAll(); }
+    if (direct() && fullFailed !== vid?.id) { if (fullAsked !== vid.id) transcribeAll(); }
     else if (media.el) autoListen();
   }
   if (!nojaWarned && !ja.length && !plain && !heard.length && !S.autoListen && asr !== 'on' && asr !== 'load' && !media.paused && media.time > 8 && vid.kind !== 'song') { nojaWarned = true; toast('Este video no trae subtítulos en japonés. Abre el icono de Kotoba y pulsa «Escuchar el audio en japonés» para transcribirlo.'); }

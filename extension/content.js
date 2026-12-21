@@ -593,7 +593,7 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
     if (r.err) throw new Error(r.err);
     return r.ok;
   }
-  var DEFAULTS = { on: true, mode: "replace", showEs: true, furigana: true, romaji: false, colors: true, size: 100, sizeEs: 100, pos: 8, bg: 45, autoSigns: false, liveSigns: true, autoListen: true, bgRate: "1", jimakuKey: "", hoverPause: true, model: "onnx-community/whisper-small" };
+  var DEFAULTS = { on: true, mode: "replace", showEs: true, furigana: true, romaji: false, colors: true, size: 100, sizeEs: 100, pos: 8, bg: 45, autoSigns: false, posTop: 78, liveSigns: true, autoListen: true, bgRate: "1", jimakuKey: "", hoverPause: true, model: "onnx-community/whisper-small" };
   var getSettings = async () => ({ ...DEFAULTS, ...(await chrome.storage.local.get("settings")).settings });
   var setSettings = async (p) => {
     const s = { ...await getSettings(), ...p };
@@ -761,7 +761,7 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
   var noteT = 0;
   var touched = null;
   for (const t of ["seeked", "play", "pause", "ratechange", "volumechange"]) document.addEventListener(t, (e) => {
-    if (e.target instanceof HTMLVideoElement && e.isTrusted) touched = e.target;
+    if (e.target instanceof HTMLVideoElement && e.isTrusted && (t !== "play" || navigator.userActivation?.isActive)) touched = e.target;
   }, true);
   var isPreview = (v) => v !== touched && (v.loop || v.muted && v.autoplay && !v.controls || v.duration > 0 && v.duration < 90 && v.muted);
   function findVideo() {
@@ -866,7 +866,8 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
       const sp = [...nf.querySelectorAll("span")].map((x) => x.textContent), n = /(\d+)/.exec(sp[0] || "");
       return { ...v, id: u.host + u.pathname, kind: "anime", series: nf.querySelector("h4").textContent, season: null, episode: n ? +n[1] : null, title: sp[1] || "" };
     }
-    const p = parseTitle(document.title || metaTag("og:title"));
+    const label = location.hostname.replace(/^www\./, "").split(".")[0], clean2 = (document.title || metaTag("og:title")).replace(new RegExp(`\\s*[-|\u2013\u2014\xB7\u2022]\\s*[^-|\u2013\u2014\xB7\u2022]*${label.replace(/[^\w]/g, "")}[^-|\u2013\u2014\xB7\u2022]*$`, "i"), "");
+    const p = parseTitle(clean2);
     return { ...v, ...p, channel: p.kind === "video" ? v.site : "" };
   }
   async function identify() {
@@ -1018,6 +1019,20 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
     if (o == null || o === jaOff) return;
     setOff(o, "Sincronic\xE9 con los subt\xEDtulos del sitio");
   }
+  var fullFailed = "";
+  var hardHosts = [];
+  chrome.storage.local.get("hardsub").then((r) => {
+    hardHosts = r.hardsub || [];
+  });
+  var hard = () => !!vid && hardHosts.includes(vid.site);
+  var posKey = () => hard() ? "posTop" : "pos";
+  function toggleHard() {
+    const s = vid.site, on = !hardHosts.includes(s);
+    hardHosts = on ? [...hardHosts, s] : hardHosts.filter((x) => x !== s);
+    chrome.storage.local.set({ hardsub: hardHosts });
+    draw();
+    toast(on ? "Listo: en este sitio muestro solo el japon\xE9s, arriba. Puedes arrastrarlo." : "Vuelvo a mostrar japon\xE9s y espa\xF1ol abajo.");
+  }
   var prog = null;
   var bgRun = false;
   var jimakuTried = "";
@@ -1122,6 +1137,7 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
     } else if (m.state === "error") {
       prog = null;
       fullState = "";
+      fullFailed = vid.id;
       toast(m.error + " Lo transcribo mientras lo ves.");
     }
   }
@@ -1353,20 +1369,20 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
     const subs = $(".subs");
     subs.addEventListener("pointerdown", (e) => {
       if (!e.target.closest(".box") || e.button) return;
-      const y = e.clientY, p = S.pos;
+      const y = e.clientY, k = posKey(), p = S[k];
       let moved = false;
       e.preventDefault();
       const mv = (ev) => {
         if (Math.abs(ev.clientY - y) > 4) moved = true;
         if (moved) {
-          S.pos = Math.max(0, Math.min(88, p - (ev.clientY - y) / rect.height * 100));
+          S[k] = Math.max(0, Math.min(88, p - (ev.clientY - y) / rect.height * 100));
           place(lastNat);
         }
       };
       const up = (ev) => {
         removeEventListener("pointermove", mv, true);
         removeEventListener("pointerup", up, true);
-        if (moved) setSettings({ pos: Math.round(S.pos) });
+        if (moved) setSettings({ [k]: Math.round(S[k]) });
         else {
           const w = root.elementFromPoint(ev.clientX, ev.clientY)?.closest?.(".w");
           openPanel("line", { line: cur, k: w?.dataset.k });
@@ -1439,7 +1455,7 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
   function drawEs() {
     const p = $(".es");
     if (p) {
-      const on = S.showEs && !(S.mode === "above" && lastNat?.rect);
+      const on = S.showEs && !hard() && !(S.mode === "above" && lastNat?.rect);
       p.textContent = on ? cur.es || "" : "";
       p.hidden = !on || !cur.es;
     }
@@ -1452,7 +1468,7 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
       return;
     }
     const b = $(".subs"), k = Math.max(13, Math.min(rect.height * 0.055, rect.width * 0.042)), song2 = media?.music;
-    let bottom = innerHeight - rect.bottom + rect.height * S.pos / 100 + (song2 ? 90 : 0);
+    let bottom = innerHeight - rect.bottom + rect.height * S[posKey()] / 100 + (song2 ? 90 : 0);
     if (S.mode === "above" && nat?.rect) bottom = innerHeight - nat.rect.top + 6 + (S.pos - DEFAULTS.pos) / 100 * rect.height;
     b.style.cssText = `left:${rect.left}px;width:${rect.width}px;bottom:${Math.max(0, Math.min(innerHeight - 40, bottom))}px;--fs:${k * S.size / 100}px;--fs2:${k * 0.72 * S.sizeEs / 100}px;--bg:${S.bg / 100}`;
     const f = $(".fab"), top = Math.max(0, rect.top) + 14, right = Math.max(0, innerWidth - rect.right) + 14;
@@ -1521,6 +1537,7 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
         <div class="acts"><button class="btn main" data-a="autosync">Sincronizar automáticamente</button><button class="btn" data-a="pick">Elegir la frase que se oye ahora</button></div>
         <p style="margin:0 0 6px;color:var(--soft)">Ajuste fino: si el japonés aparece antes de que hablen, pulsa «Más tarde».</p>
         <div class="acts">${[-5, -1, -0.5].map((d) => h`<button class="btn" data-a="off" data-d="${d}">Más temprano ${String(-d).replace(".", ",")} s</button>`)}${[0.5, 1, 5].map((d) => h`<button class="btn" data-a="off" data-d="${d}">Más tarde ${String(d).replace(".", ",")} s</button>`)}<button class="btn" data-a="off" data-d="0">Restablecer</button></div>` : ""}
+      ${vid?.kind !== "song" ? h`<div class="acts"><button class="btn" data-a="hard">${hard() ? "Mostrar tambi\xE9n el espa\xF1ol de Kotoba" : "Este video ya trae espa\xF1ol: solo japon\xE9s arriba"}</button></div>` : ""}
       <h4>Acciones</h4>
       <div class="acts"><button class="btn" data-a="study">Estudiar el capítulo completo</button><button class="btn" data-a="on">${S.on ? "Ocultar subt\xEDtulos" : "Mostrar subt\xEDtulos"}</button>${media?.music ? "" : h`<button class="btn" data-a="signs">Leer carteles</button>`}<button class="btn" data-a="region">Leer una zona</button>${vid?.kind === "anime" ? h`<button class="btn" data-a="jimaku">Subtítulos de Jimaku</button>` : ""}<button class="btn" data-a="file">Cargar ${vid?.kind === "song" ? "letra .lrc" : "subt\xEDtulos"}</button>${vid?.kind === "song" ? h`<button class="btn" data-a="lyrics">Buscar letra</button>` : ""}<button class="btn" data-a="lines">Ver todas las líneas</button><button class="btn" data-a="lib">Abrir biblioteca</button></div>
 
@@ -1638,7 +1655,10 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
     else if (a === "lines") openPanel("lines");
     else if (a === "lib") call("library", { hash: panel === "help" ? "#ayuda" : vid ? "#ver/" + encodeURIComponent(vid.id) : "" });
     else if (a === "help") openPanel("help");
-    else if (a === "paste") openPanel("paste");
+    else if (a === "hard") {
+      toggleHard();
+      openPanel("menu");
+    } else if (a === "paste") openPanel("paste");
     else if (a === "sysopen") {
       closePanel();
       call("sysListen").catch((e) => toast(e.message));
@@ -2143,7 +2163,7 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
     const needAudio = !ja.length && !plain && vid.kind !== "song" && Date.now() - loadedAt > 4e3;
     if (ja.length || plain || !S.autoListen) stopAl();
     else if (needAudio && asr !== "on") {
-      if (direct()) {
+      if (direct() && fullFailed !== vid?.id) {
         if (fullAsked !== vid.id) transcribeAll();
       } else if (media.el) autoListen();
     }

@@ -15,3 +15,7 @@
 **¿Se pierde mi biblioteca al actualizar?** No, si reemplazas la carpeta y pulsas recargar. Sí se pierde si pulsas «Quitar».
 
 **¿Qué datos salen de mi computador?** Las frases a Google Traductor, el nombre de canciones a LRCLIB y el del anime a Jimaku. La voz y la lectura de carteles se procesan localmente.
+
+**¿Funciona en sitios de anime con reproductor incrustado (AnimeAV1 y similares)?** Sí. Dale play desde el reproductor del sitio y Kotoba seguirá ese video. Si el video ya trae español dibujado en la imagen, usa en el panel あ «Este video ya trae español: solo japonés arriba».
+
+**¿Funciona en Linux?** Sí, en Brave, Chrome, Chromium, Opera, Edge o Vivaldi. Opera GX no existe para Linux. La ventana de «audio del sistema» solo ofrece el micrófono en Linux.

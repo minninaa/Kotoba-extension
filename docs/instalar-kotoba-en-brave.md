@@ -3,16 +3,16 @@
 Kotoba se instala como extensión «sin empaquetar»: Brave la carga directamente desde una carpeta de tu computador.
 
 ## 1. Descargar
-1. Descarga **[Kotoba (.zip)](https://github.com/minninaa/kotoba/archive/refs/heads/main.zip)** (también desde el botón verde **Code → Download ZIP** del repositorio).
+1. Descarga **[Kotoba (.zip)](https://github.com/minninaa/Kotoba-extension/archive/refs/heads/main.zip)** (también desde el botón verde **Code → Download ZIP** del repositorio).
 2. Descomprímelo en una carpeta que **no vayas a borrar ni mover**:
    - **Windows:** clic derecho → «Extraer todo…» → por ejemplo `Documentos\Kotoba`.
-   - **Mac:** doble clic en el zip y mueve la carpeta `kotoba-main` a Documentos.
-   - **Linux:** `unzip kotoba-main.zip -d ~/Kotoba`
+   - **Mac:** doble clic en el zip y mueve la carpeta `Kotoba-extension-main` a Documentos.
+   - **Linux:** `unzip Kotoba-extension-main.zip -d ~/Kotoba`
 
 ## 2. Cargar en Brave
 1. Escribe en la barra de direcciones: `brave://extensions`
 2. Activa **«Modo de desarrollador»** (interruptor arriba a la derecha).
-3. Pulsa **«Cargar extensión sin empaquetar»** y elige la carpeta **`extension`** que está dentro de `kotoba-main` (la que contiene `manifest.json`).
+3. Pulsa **«Cargar extensión sin empaquetar»** y elige la carpeta **`extension`** que está dentro de `Kotoba-extension-main` (la que contiene `manifest.json`).
 4. Pulsa la pieza de rompecabezas de la barra y el **alfiler** junto a Kotoba para dejar el icono a la vista.
 
 Al instalar se abre la biblioteca en «Ayuda y ajustes». Recarga las pestañas de video que ya tenías abiertas.

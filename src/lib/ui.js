@@ -13,7 +13,7 @@ export async function call(op, m = {}) {
   try { r = await chrome.runtime.sendMessage({ to: 'bg', op, ...m }); } catch (e) { throw new Error(/context invalidated/i.test(e.message) ? 'La extensión se actualizó. Recarga la página.' : e.message); }
   if (!r) throw new Error('Sin respuesta de la extensión'); if (r.err) throw new Error(r.err); return r.ok;
 }
-export const DEFAULTS = { on: true, mode: 'replace', showEs: true, furigana: true, romaji: false, colors: true, size: 100, sizeEs: 100, pos: 8, bg: 45, autoSigns: false, liveSigns: true, autoListen: true, bgRate: '1', jimakuKey: '', hoverPause: true, model: 'onnx-community/whisper-small' };
+export const DEFAULTS = { on: true, mode: 'replace', showEs: true, furigana: true, romaji: false, colors: true, size: 100, sizeEs: 100, pos: 8, bg: 45, autoSigns: false, posTop: 78, liveSigns: true, autoListen: true, bgRate: '1', jimakuKey: '', hoverPause: true, model: 'onnx-community/whisper-small' };
 export const getSettings = async () => ({ ...DEFAULTS, ...(await chrome.storage.local.get('settings')).settings });
 export const setSettings = async p => { const s = { ...await getSettings(), ...p }; await chrome.storage.local.set({ settings: s }); return s; };
 
