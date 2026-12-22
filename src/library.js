@@ -3,7 +3,7 @@ import { h, raw } from './lib/html.js';
 import * as db from './lib/db.js';
 import { videoLabel } from './lib/meta.js';
 import { noteFields, ankiFile, sendToAnki } from './lib/anki.js';
-import { toSrt } from './lib/subs.js';
+import { toSrt, parseSubs } from './lib/subs.js';
 import { REPO, cmp, latest, savedFolder, pickFolder, canWrite, apply } from './lib/update.js';
 import { romaji, scriptOf, toHira, hasKana } from './lib/jp.js';
 import { shortcutsHelp, BROWSER, getSettings, setSettings, isDark, call, G, breakdown, wordCard, lvBadge, meaning, freqBand, speak, clock, settingsPanel, starBtn, toggleFav, setStar } from './lib/ui.js';
@@ -12,7 +12,7 @@ const $ = s => document.querySelector(s), main = $('main'), dlg = $('dialog');
 let V = [], L = [], W = [], GR = [], view = 'historial', sel = new Map(), shown = 60, ctx = {};
 const F = JSON.parse(localStorage.f || '{}'); // filtros que se recuerdan
 const keep = o => { Object.assign(F, o); localStorage.f = JSON.stringify(F); };
-const TABS = [['historial', 'Historial'], ['frases', 'Frases'], ['palabras', 'Palabras'], ['diccionario', 'Diccionario'], ['favoritos', 'Favoritos'], ['ayuda', 'Ayuda y ajustes']];
+const TABS = [['historial', 'Historial'], ['frases', 'Frases'], ['palabras', 'Palabras'], ['diccionario', 'Diccionario'], ['favoritos', 'Favoritos'], ['letras', 'Letras'], ['ayuda', 'Ayuda y ajustes']];
 const KINDS = { anime: 'Anime', video: 'Videos', song: 'Canciones', web: 'Páginas web' };
 const coll = new Intl.Collator('ja'), day = t => new Date(t).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' });
 const vOf = id => V.find(v => v.id === id);
@@ -65,6 +65,17 @@ const gRow = (g, s) => h`<li class="${s ? '' : 'dim'}"><button class="open" data
 
 /* ---------- Vistas ---------- */
 const views = {
+  letras(q) {
+    const S = ctx.lyr || {};
+    if (q && S.q !== q) setTimeout(() => lyrSearch(q));
+    const row = (x, i) => { const id = 'lrclib:' + x.id, have = vOf(id);
+      return h`<li><div class="g"><h3 lang="ja">${x.title}</h3><p><span lang="ja">${x.artist}</span>${x.album ? h` · <span lang="ja">${x.album}</span>` : ''} · ${clock(x.dur || 0)} · ${x.synced ? 'con tiempos' : 'sin tiempos'}</p></div>
+        <span class="bar" style="margin:0">${have ? h`<a class="btn main" style="text-decoration:none" href="${href(have)}">Abrir</a>` : h`<button class="btn main" data-lys="${i}">Estudiar</button>`}<a class="btn" style="text-decoration:none" target="_blank" rel="noreferrer" href="${ytSearch(x)}">Escuchar en YouTube</a></span></li>`; };
+    return h`<h1>Letras de canciones</h1><p class="sub">Busca una canción en japonés por título o artista (en japonés o en romaji). «Estudiar» guarda la letra en tu biblioteca con sus frases, palabras y gramática.</p>
+      <form class="bar" id="lyf"><input type="search" id="lyq" value="${S.q || q || ''}" placeholder="Ej.: YOASOBI 夜に駆ける, Lemon 米津玄師" aria-label="Canción o artista" required><button class="btn main">Buscar</button></form>
+      <p role="status" class="sub">${S.busy ? 'Buscando…' : S.err || (S.items ? `${count(S.items.length, 'letra en japonés', 'letras en japonés')}${S.other ? ` · oculté ${count(S.other, 'resultado', 'resultados')} en otros idiomas` : ''}` : '')}</p>
+      ${S.items?.length ? h`<ul class="rows">${S.items.map(row)}</ul>` : S.items ? h`<div class="empty"><p>No encontré letras en japonés. Prueba con el nombre en japonés, solo el título, o el artista.</p></div>` : ''}`;
+  },
   historial() {
     if (!V.length) return h`<h1>Historial</h1>${raw(welcome)}`;
     const k = F.hk || '', vs = V.filter(v => (!k || v.kind === k) && has(videoLabel(v)));
@@ -162,6 +173,22 @@ async function review(items) { ctx.rev = { items, i: 0, ok: 0, bad: [], open: fa
 async function answer() {
   const R = ctx.rev, x = R.items[R.i];
   try { const b = x.ja ? await call('analyze', { text: x.ja, full: true }).then(a => { if (x.es) a.es = x.es; return breakdown(a); }) : wordCard(await call('word', { k: x.k })); if ($('#ans') && R.items[R.i] === x) $('#ans').innerHTML = b; } catch (e) { if ($('#ans')) $('#ans').textContent = e.message; }
+}
+
+/* ---------- Letras ---------- */
+const ytSearch = x => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(`${x.artist} ${x.title}`);
+async function lyrSearch(q) {
+  ctx.lyr = { q, busy: true }; render();
+  try { ctx.lyr = { q, ...(await call('lyricsSearch', { q })) }; } catch (e) { ctx.lyr = { q, err: 'No se pudo buscar. ' + e.message }; }
+  if (view === 'letras') render();
+}
+async function lyrStudy(x, b) {
+  b.disabled = true; b.textContent = 'Guardando…';
+  const lines = x.synced ? parseSubs(x.text).map(c => ({ ja: c.text, es: '', t: c.t, end: c.end, kind: 'lyric' }))
+    : x.text.split('\n').map(s => s.trim()).filter(Boolean).map(ja => ({ ja, es: '', t: 0, end: 0, kind: 'lyric' }));
+  const video = { id: 'lrclib:' + x.id, kind: 'song', title: x.title, artist: x.artist, album: x.album, dur: x.dur, site: 'LRCLIB', url: ytSearch(x) };
+  try { await call('saveAll', { video, lines }); await refresh(); location.hash = href(video); }
+  catch (e) { b.disabled = false; b.textContent = 'Estudiar'; alert('No se pudo guardar la letra. ' + e.message); }
 }
 
 /* ---------- Actualizaciones ---------- */
@@ -268,6 +295,7 @@ document.addEventListener('click', async e => {
   const d = b.dataset;
   if (d.chip) { const on = ['dic', 'view', 'hk'].includes(d.chip) ? d.v : F[d.chip] === d.v ? '' : d.v; keep({ [d.chip]: on, ...(d.chip === 'dic' ? { q: '' } : {}) }); shown = 60; render(); }
   else if (d.vt) { ctx.vt = d.vt; shown = 60; render(); } else if (d.w || d.word) wordDlg(d.w || d.word); else if (d.l) lineDlg(d.l); else if (d.g) gramDlg(d.g);
+  else if (d.lys) lyrStudy(ctx.lyr.items[d.lys], b);
   else if (d.upd) updAct(d.upd);
   else if (d.srt) srtDlg(d.srt);
   else if (d.go) go(d.go); else if (d.say) speak(d.say); else if ('close' in d) dlg.close(); else if (d.edit) editDlg(d.edit);
@@ -281,6 +309,7 @@ document.addEventListener('click', async e => {
   else if (b.id === 'theme') { const on = !document.body.classList.contains('dark'); document.body.classList.toggle('dark', on); setSettings({ theme: on ? 'dark' : 'light' }); }
 });
 function pick(c, on) { c.checked = on; const { sel: t, id } = c.dataset; on ? sel.set(t + id, t === 'w' ? W.find(w => w.k === id) : L.find(l => l.id === id)) : sel.delete(t + id); }
+document.addEventListener('submit', e => { if (e.target.id !== 'lyf') return; e.preventDefault(); const q = $('#lyq').value.trim(); if (q) location.hash = '#letras/' + encodeURIComponent(q); });
 document.addEventListener('change', e => { if (e.target.dataset.sel) { pick(e.target, e.target.checked); drawSel(); } });
 let tmr;
 main.addEventListener('input', e => {

@@ -119,6 +119,13 @@ async function lyrics({ title, artist, album, dur }) {
   return best ? { text: text(best), synced: !!best.syncedLyrics } : { none: true, other: found.some(x => text(x)) };
 }
 
+// Buscador manual: devuelve las letras en japonés que coinciden con lo escrito.
+async function lyricsSearch({ q }) {
+  const r = await fetch(`https://lrclib.net/api/search?${new URLSearchParams({ q })}`); if (!r.ok) throw new Error(`El servicio de letras respondió con error ${r.status}.`);
+  const all = await r.json(), ja = all.filter(x => /[ぁ-んァ-ヶ]/.test(x.syncedLyrics || x.plainLyrics || ''));
+  return { other: all.length - ja.length, items: ja.slice(0, 40).map(x => ({ id: x.id, title: x.trackName, artist: x.artistName, album: x.albumName, dur: x.duration, synced: !!x.syncedLyrics, text: x.syncedLyrics || x.plainLyrics })) };
+}
+
 /* ---------- Guardado ---------- */
 let saving = Promise.resolve();
 const save = m => (saving = saving.catch(() => {}).then(() => doSave(m)));
@@ -278,7 +285,7 @@ async function translateLines(vid) {
 const ops = {
   ping: () => true,
   analyze: m => analyze(m.text, m.full), translate: m => translate(m.texts, m.sl), word: m => word(m.k), search: m => search(m.q), kanji: m => kanjiOf(m.text),
-  save, ocr, lyrics,
+  save, ocr, lyrics, lyricsSearch,
   asrChunk: async m => { fileTab = m.tabId; const a = Float32Array.from(m.audio); return (await fileAsr('asr', { audio: a, model: m.model, host: m.host, language: 'japanese' }, [a.buffer])).text; },
   transcribeFile: m => { runFile(m); return true; },
   fetchText: async ({ url }) => { const r = await fetch(url); if (!r.ok) throw new Error(`Error ${r.status}`); return decodeSubs(await r.arrayBuffer()); },

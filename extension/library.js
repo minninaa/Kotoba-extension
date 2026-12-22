@@ -120,9 +120,9 @@ function noteFields(x2) {
   return { Frente: esc2(x2.ja), Lectura: x2.reading ? `${esc2(x2.reading)}<br><small>${romaji(x2.reading)}</small>` : "", Significado: esc2(x2.es || ""), Ejemplo: "", Traducci\u00F3n: "", Fuente: esc2(x2.src || ""), Nivel: x2.lv ? "N" + x2.lv : "", Audio: "", say: x2.ja };
 }
 function ankiFile(notes, deck) {
-  const clean = (s) => s.replace(/[\t\n\r]/g, " ");
+  const clean2 = (s) => s.replace(/[\t\n\r]/g, " ");
   const back = (f) => [f.Lectura, `<div style="font-size:1.1em">${f.Significado}</div>`, f.Ejemplo && `${f.Ejemplo}<br><small>${f.Traducci\u00F3n}</small>`, f.Fuente && `<small>${f.Fuente} ${f.Nivel}</small>`].filter(Boolean).join("<br>");
-  return ["#separator:tab", "#html:true", `#deck:${deck}`, "#tags column:3", ...notes.map((f) => [f.Frente, back(f), "kotoba"].map(clean).join("	"))].join("\n");
+  return ["#separator:tab", "#html:true", `#deck:${deck}`, "#tags column:3", ...notes.map((f) => [f.Frente, back(f), "kotoba"].map(clean2).join("	"))].join("\n");
 }
 async function ac(action, params = {}) {
   let r;
@@ -155,6 +155,45 @@ async function sendToAnki(notes, deck, onStep = () => {
 }
 
 // src/lib/subs.js
+var sec = (s) => {
+  const p2 = s.trim().replace(",", ".").split(":").map(Number);
+  return p2.reduce((a, b) => a * 60 + b, 0);
+};
+var clean = (s) => s.replace(/\{[^}]*\}/g, "").replace(/<rt>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "").replace(/\\[Nn]/g, "\n").replace(/\\h/g, " ").replace(/&nbsp;/g, " ").replace(/&lrm;|\u200e|\u202a|\u202c/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").trim();
+function parseSubs(raw2) {
+  const txt = raw2.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n"), out2 = [];
+  if (/^\[Script Info\]/im.test(txt) || /^Dialogue:/m.test(txt)) {
+    const ev = txt.split(/\[Events\]/i)[1] || txt;
+    const fmt = (/^Format:(.*)$/m.exec(ev)?.[1] || "Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text").split(",").map((x2) => x2.trim().toLowerCase());
+    const [a, b, c] = ["start", "end", "text"].map((k) => fmt.indexOf(k));
+    for (const m of ev.matchAll(/^Dialogue:(.*)$/gm)) {
+      const f = m[1].split(","), body = f.slice(c).join(",");
+      if (/\\p[1-9]/.test(body)) continue;
+      const text = clean(body);
+      if (text) out2.push({ t: sec(f[a]), end: sec(f[b]), text });
+    }
+  } else if (/^\[\d+:\d+(?:[.:]\d+)?\]/m.test(txt)) {
+    const off = +(/^\[offset:\s*([+-]?\d+)/im.exec(txt)?.[1] || 0) / 1e3;
+    for (const line of txt.split("\n")) {
+      const ts = [...line.matchAll(/\[(\d+):(\d+(?:[.:]\d+)?)\]/g)];
+      if (!ts.length) continue;
+      const text = clean(line.replace(/\[[^\]]*\]/g, ""));
+      for (const m of ts) out2.push({ t: Math.max(0, m[1] * 60 + +m[2].replace(":", ".") - off), end: Infinity, text });
+    }
+    out2.sort((a, b) => a.t - b.t);
+    return out2.map((c, i2) => ({ ...c, end: Math.min(out2[i2 + 1]?.t ?? c.t + 8, c.t + 15) })).filter((c) => c.text);
+  } else {
+    for (const blk of txt.split(/\n{2,}/)) {
+      const m = /((?:\d+:)?\d+:\d+[.,]\d+)\s*-->\s*((?:\d+:)?\d+:\d+[.,]\d+)[^\n]*\n([\s\S]+)/.exec(blk);
+      if (m) {
+        const text = clean(m[3]);
+        if (text) out2.push({ t: sec(m[1]), end: sec(m[2]), text });
+      }
+    }
+  }
+  out2.sort((x2, y) => x2.t - y.t);
+  return out2.filter((c, i2) => !(i2 && out2[i2 - 1].t === c.t && out2[i2 - 1].text === c.text));
+}
 function toSrt(lines, withEs) {
   const ts = (s) => {
     const ms = Math.max(0, Math.round(s * 1e3)), p2 = (n, w = 2) => String(n).padStart(w, "0");
@@ -1247,7 +1286,7 @@ var keep = (o) => {
   Object.assign(F, o);
   localStorage.f = JSON.stringify(F);
 };
-var TABS = [["historial", "Historial"], ["frases", "Frases"], ["palabras", "Palabras"], ["diccionario", "Diccionario"], ["favoritos", "Favoritos"], ["ayuda", "Ayuda y ajustes"]];
+var TABS = [["historial", "Historial"], ["frases", "Frases"], ["palabras", "Palabras"], ["diccionario", "Diccionario"], ["favoritos", "Favoritos"], ["letras", "Letras"], ["ayuda", "Ayuda y ajustes"]];
 var KINDS = { anime: "Anime", video: "Videos", song: "Canciones", web: "P\xE1ginas web" };
 var coll = new Intl.Collator("ja");
 var day = (t) => new Date(t).toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" });
@@ -1307,6 +1346,19 @@ var list = (items, row, none) => items.length ? h`<p class="sub">${count(items.l
 var NONE = "Nada coincide con estos filtros. Quita alguno o mira un video con subt\xEDtulos en japon\xE9s.";
 var gRow = (g, s) => h`<li class="${s ? "" : "dim"}"><button class="open" data-g="${g.id}"><span class="j" lang="ja">${g.form}</span><span>${g.meaning}</span></button><span class="meta">${s?.n ? `vista ${count(s.n, "vez", "veces")}` : "a\xFAn no vista"}</span>${lvBadge(g.level)}${starB("grammar", g.id, s?.fav)}</li>`;
 var views = {
+  letras(q2) {
+    const S = ctx.lyr || {};
+    if (q2 && S.q !== q2) setTimeout(() => lyrSearch(q2));
+    const row = (x2, i2) => {
+      const id = "lrclib:" + x2.id, have = vOf(id);
+      return h`<li><div class="g"><h3 lang="ja">${x2.title}</h3><p><span lang="ja">${x2.artist}</span>${x2.album ? h` · <span lang="ja">${x2.album}</span>` : ""} · ${clock(x2.dur || 0)} · ${x2.synced ? "con tiempos" : "sin tiempos"}</p></div>
+        <span class="bar" style="margin:0">${have ? h`<a class="btn main" style="text-decoration:none" href="${href(have)}">Abrir</a>` : h`<button class="btn main" data-lys="${i2}">Estudiar</button>`}<a class="btn" style="text-decoration:none" target="_blank" rel="noreferrer" href="${ytSearch(x2)}">Escuchar en YouTube</a></span></li>`;
+    };
+    return h`<h1>Letras de canciones</h1><p class="sub">Busca una canción en japonés por título o artista (en japonés o en romaji). «Estudiar» guarda la letra en tu biblioteca con sus frases, palabras y gramática.</p>
+      <form class="bar" id="lyf"><input type="search" id="lyq" value="${S.q || q2 || ""}" placeholder="Ej.: YOASOBI 夜に駆ける, Lemon 米津玄師" aria-label="Canción o artista" required><button class="btn main">Buscar</button></form>
+      <p role="status" class="sub">${S.busy ? "Buscando\u2026" : S.err || (S.items ? `${count(S.items.length, "letra en japon\xE9s", "letras en japon\xE9s")}${S.other ? ` \xB7 ocult\xE9 ${count(S.other, "resultado", "resultados")} en otros idiomas` : ""}` : "")}</p>
+      ${S.items?.length ? h`<ul class="rows">${S.items.map(row)}</ul>` : S.items ? h`<div class="empty"><p>No encontré letras en japonés. Prueba con el nombre en japonés, solo el título, o el artista.</p></div>` : ""}`;
+  },
   historial() {
     if (!V.length) return h`<h1>Historial</h1>${raw(welcome)}`;
     const k = F.hk || "", vs = V.filter((v) => (!k || v.kind === k) && has(videoLabel(v)));
@@ -1459,6 +1511,32 @@ async function answer() {
     if ($("#ans") && R2.items[R2.i] === x2) $("#ans").innerHTML = b;
   } catch (e) {
     if ($("#ans")) $("#ans").textContent = e.message;
+  }
+}
+var ytSearch = (x2) => "https://www.youtube.com/results?search_query=" + encodeURIComponent(`${x2.artist} ${x2.title}`);
+async function lyrSearch(q2) {
+  ctx.lyr = { q: q2, busy: true };
+  render();
+  try {
+    ctx.lyr = { q: q2, ...await call("lyricsSearch", { q: q2 }) };
+  } catch (e) {
+    ctx.lyr = { q: q2, err: "No se pudo buscar. " + e.message };
+  }
+  if (view === "letras") render();
+}
+async function lyrStudy(x2, b) {
+  b.disabled = true;
+  b.textContent = "Guardando\u2026";
+  const lines = x2.synced ? parseSubs(x2.text).map((c) => ({ ja: c.text, es: "", t: c.t, end: c.end, kind: "lyric" })) : x2.text.split("\n").map((s) => s.trim()).filter(Boolean).map((ja) => ({ ja, es: "", t: 0, end: 0, kind: "lyric" }));
+  const video = { id: "lrclib:" + x2.id, kind: "song", title: x2.title, artist: x2.artist, album: x2.album, dur: x2.dur, site: "LRCLIB", url: ytSearch(x2) };
+  try {
+    await call("saveAll", { video, lines });
+    await refresh();
+    location.hash = href(video);
+  } catch (e) {
+    b.disabled = false;
+    b.textContent = "Estudiar";
+    alert("No se pudo guardar la letra. " + e.message);
   }
 }
 async function updView(msg) {
@@ -1636,6 +1714,7 @@ document.addEventListener("click", async (e) => {
   } else if (d.w || d.word) wordDlg(d.w || d.word);
   else if (d.l) lineDlg(d.l);
   else if (d.g) gramDlg(d.g);
+  else if (d.lys) lyrStudy(ctx.lyr.items[d.lys], b);
   else if (d.upd) updAct(d.upd);
   else if (d.srt) srtDlg(d.srt);
   else if (d.go) go(d.go);
@@ -1693,6 +1772,12 @@ function pick(c, on) {
   const { sel: t, id } = c.dataset;
   on ? sel.set(t + id, t === "w" ? W.find((w) => w.k === id) : L.find((l) => l.id === id)) : sel.delete(t + id);
 }
+document.addEventListener("submit", (e) => {
+  if (e.target.id !== "lyf") return;
+  e.preventDefault();
+  const q2 = $("#lyq").value.trim();
+  if (q2) location.hash = "#letras/" + encodeURIComponent(q2);
+});
 document.addEventListener("change", (e) => {
   if (e.target.dataset.sel) {
     pick(e.target, e.target.checked);

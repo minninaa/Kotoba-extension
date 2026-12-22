@@ -7316,6 +7316,12 @@ async function lyrics({ title, artist, album, dur }) {
   const best = found.filter(good).sort((a, b) => rank(a) - rank(b))[0];
   return best ? { text: text(best), synced: !!best.syncedLyrics } : { none: true, other: found.some((x2) => text(x2)) };
 }
+async function lyricsSearch({ q }) {
+  const r = await fetch(`https://lrclib.net/api/search?${new URLSearchParams({ q })}`);
+  if (!r.ok) throw new Error(`El servicio de letras respondi\xF3 con error ${r.status}.`);
+  const all = await r.json(), ja = all.filter((x2) => /[ぁ-んァ-ヶ]/.test(x2.syncedLyrics || x2.plainLyrics || ""));
+  return { other: all.length - ja.length, items: ja.slice(0, 40).map((x2) => ({ id: x2.id, title: x2.trackName, artist: x2.artistName, album: x2.albumName, dur: x2.duration, synced: !!x2.syncedLyrics, text: x2.syncedLyrics || x2.plainLyrics })) };
+}
 var saving = Promise.resolve();
 var save = (m) => saving = saving.catch(() => {
 }).then(() => doSave(m));
@@ -7548,6 +7554,7 @@ var ops = {
   save,
   ocr,
   lyrics,
+  lyricsSearch,
   asrChunk: async (m) => {
     fileTab = m.tabId;
     const a = Float32Array.from(m.audio);

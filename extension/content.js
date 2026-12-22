@@ -971,7 +971,7 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
     try {
       const r = await call("lyrics", { title: v.title, artist: v.artist, album: v.album, dur: media?.dur });
       if (vid?.id !== v.id) return;
-      if (r.none) return toast(r.other ? "La letra encontrada no est\xE1 en japon\xE9s. Puedes cargar un archivo .lrc o escuchar el audio." : "No encontr\xE9 la letra de esta canci\xF3n. Puedes cargar un archivo .lrc o escuchar el audio.");
+      if (r.none) return toast(r.other ? "La letra encontrada no est\xE1 en japon\xE9s. Puedes cargar un archivo .lrc o escuchar el audio." : "No encontr\xE9 la letra de esta canci\xF3n. Pulsa \xABBuscar otra letra\xBB para buscarla a mano, carga un archivo .lrc o escucha el audio.");
       if (r.synced) {
         ja = parseSubs(r.text);
         src = "Letra sincronizada (LRCLIB)";
@@ -1617,7 +1617,7 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
       const p = frame(vid ? videoLabel(vid) : "Kotoba", h`<table class="st8">${statusRows().map(([k, v, ok]) => h`<tr><th scope="row">${k}</th><td class="${ok ? "ok" : ""}">${v}</td></tr>`)}</table>
       <h4>Subtítulos</h4>
       <div class="acts"><button class="btn main" data-a="on">${S.on ? "Ocultar subt\xEDtulos" : "Mostrar subt\xEDtulos"}</button><button class="btn" data-a="lines">Ver todas las líneas</button>${song2 ? "" : h`<button class="btn" data-a="hard">${hard() ? "Mostrar tambi\xE9n el espa\xF1ol" : "El video ya trae espa\xF1ol"}</button>`}</div>
-      <div class="acts">${anime ? h`<button class="btn" data-a="jimaku">${S.jimakuKey ? "Buscar en Jimaku" : "Agregar clave de Jimaku"}</button>` : ""}${song2 ? h`<button class="btn" data-a="lyrics">Buscar letra</button>` : ""}<button class="btn" data-a="file">Cargar ${song2 ? "letra .lrc" : "archivo de subt\xEDtulos"}</button></div>
+      <div class="acts">${anime ? h`<button class="btn" data-a="jimaku">${S.jimakuKey ? "Buscar en Jimaku" : "Agregar clave de Jimaku"}</button>` : ""}${song2 ? h`<button class="btn" data-a="lyrics">Buscar letra</button><button class="btn" data-a="lyrsearch">Buscar otra letra</button>` : ""}<button class="btn" data-a="file">Cargar ${song2 ? "letra .lrc" : "archivo de subt\xEDtulos"}</button></div>
       ${ja.length ? h`<details class="sec" ${raw(userOff || !siteEs() ? "open" : "")}><summary>Sincronía: <output class="off">${offLabel()}</output></summary>
         <p style="margin:8px 0;color:var(--soft)">Español: ${siteEs() ? `subt\xEDtulos de ${location.hostname.replace(/^(www|static)\./, "")} (${es.length} l\xEDneas)` : "traducci\xF3n autom\xE1tica"}</p>
         <div class="acts"><button class="btn main" data-a="autosync">Sincronizar automáticamente</button><button class="btn" data-a="pick">Elegir la frase que se oye ahora</button></div>
@@ -1760,6 +1760,7 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
       call("openSettings").catch((e) => toast(e.message));
       closePanel();
     } else if (a === "lyrics") findLyrics(true);
+    else if (a === "lyrsearch") call("library", { hash: "#letras/" + encodeURIComponent(`${vid.artist || ""} ${vid.title || ""}`.trim()) });
     else if (a === "whole") openPanel("line", { line: arg.line });
     else if (a === "off") {
       const d = +b.dataset.d;

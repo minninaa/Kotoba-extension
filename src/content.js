@@ -120,7 +120,7 @@ async function findLyrics(loud) {
   try {
     const r = await call('lyrics', { title: v.title, artist: v.artist, album: v.album, dur: media?.dur });
     if (vid?.id !== v.id) return;
-    if (r.none) return toast(r.other ? 'La letra encontrada no está en japonés. Puedes cargar un archivo .lrc o escuchar el audio.' : 'No encontré la letra de esta canción. Puedes cargar un archivo .lrc o escuchar el audio.');
+    if (r.none) return toast(r.other ? 'La letra encontrada no está en japonés. Puedes cargar un archivo .lrc o escuchar el audio.' : 'No encontré la letra de esta canción. Pulsa «Buscar otra letra» para buscarla a mano, carga un archivo .lrc o escucha el audio.');
     if (r.synced) { ja = parseSubs(r.text); src = 'Letra sincronizada (LRCLIB)'; }
     else { plain = r.text.split('\n').map(x => x.trim()).filter(Boolean); src = 'Letra sin sincronizar (LRCLIB)'; toast('Solo hay letra sin tiempos. Ábrela en «Ver todas las líneas».'); }
     saveCues(); if (loud) openPanel('lines');
@@ -413,7 +413,7 @@ async function openPanel(kind, arg) {
     const p = frame(vid ? videoLabel(vid) : 'Kotoba', h`<table class="st8">${statusRows().map(([k, v, ok]) => h`<tr><th scope="row">${k}</th><td class="${ok ? 'ok' : ''}">${v}</td></tr>`)}</table>
       <h4>Subtítulos</h4>
       <div class="acts"><button class="btn main" data-a="on">${S.on ? 'Ocultar subtítulos' : 'Mostrar subtítulos'}</button><button class="btn" data-a="lines">Ver todas las líneas</button>${song ? '' : h`<button class="btn" data-a="hard">${hard() ? 'Mostrar también el español' : 'El video ya trae español'}</button>`}</div>
-      <div class="acts">${anime ? h`<button class="btn" data-a="jimaku">${S.jimakuKey ? 'Buscar en Jimaku' : 'Agregar clave de Jimaku'}</button>` : ''}${song ? h`<button class="btn" data-a="lyrics">Buscar letra</button>` : ''}<button class="btn" data-a="file">Cargar ${song ? 'letra .lrc' : 'archivo de subtítulos'}</button></div>
+      <div class="acts">${anime ? h`<button class="btn" data-a="jimaku">${S.jimakuKey ? 'Buscar en Jimaku' : 'Agregar clave de Jimaku'}</button>` : ''}${song ? h`<button class="btn" data-a="lyrics">Buscar letra</button><button class="btn" data-a="lyrsearch">Buscar otra letra</button>` : ''}<button class="btn" data-a="file">Cargar ${song ? 'letra .lrc' : 'archivo de subtítulos'}</button></div>
       ${ja.length ? h`<details class="sec" ${raw(userOff || !siteEs() ? 'open' : '')}><summary>Sincronía: <output class="off">${offLabel()}</output></summary>
         <p style="margin:8px 0;color:var(--soft)">Español: ${siteEs() ? `subtítulos de ${location.hostname.replace(/^(www|static)\./, '')} (${es.length} líneas)` : 'traducción automática'}</p>
         <div class="acts"><button class="btn main" data-a="autosync">Sincronizar automáticamente</button><button class="btn" data-a="pick">Elegir la frase que se oye ahora</button></div>
@@ -490,7 +490,7 @@ async function act(b, arg) {
   else if (a === 'pickimg') $('input.img').click();
   else if (b.dataset.shot != null) openPanel('line', { line: shotLines[b.dataset.shot] });
   else if (a === 'hwopen') { call('openSettings').catch(e => toast(e.message)); closePanel(); }
-  else if (a === 'lyrics') findLyrics(true); else if (a === 'whole') openPanel('line', { line: arg.line });
+  else if (a === 'lyrics') findLyrics(true); else if (a === 'lyrsearch') call('library', { hash: '#letras/' + encodeURIComponent(`${vid.artist || ''} ${vid.title || ''}`.trim()) }); else if (a === 'whole') openPanel('line', { line: arg.line });
   else if (a === 'off') { const d = +b.dataset.d; userOff = !!d; setOff(d ? jaOff + d : 0, d ? 'Ajustado' : 'Restablecido'); }
   else if (a === 'autosync') syncNow();
   else if (a === 'pick') { if (media && !media.paused) media.pause(); openPanel('lines', { pick: true }); }
