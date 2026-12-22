@@ -1,11 +1,23 @@
 import { call, settingsPanel, shortcutsHelp, getSettings, isDark } from './lib/ui.js';
+import { cmp, latest } from './lib/update.js';
 const $ = s => document.querySelector(s); document.body.classList.toggle('dark', isDark(await getSettings()));
 chrome.storage.onChanged.addListener(c => { if (c.settings) document.body.classList.toggle('dark', isDark({ theme: 'dark', ...c.settings.newValue })); });
 const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 settingsPanel($('#set'));
-{ const { upd } = await chrome.storage.local.get('upd'), mine = chrome.runtime.getManifest().version;
-  const newer = upd?.latest && upd.latest.split('.').map(Number).reduce((r, n, i) => r || Math.sign(n - (+mine.split('.')[i] || 0)), 0) > 0;
-  if (newer) { const p = $('#upd'); p.hidden = false; p.innerHTML = `Versión nueva <b>${upd.latest}</b> disponible. <button class="btn" id="updgo" style="margin-top:6px;width:100%">Actualizar</button>`; $('#updgo').onclick = () => { call('library', { hash: '#ayuda' }); close(); }; } }
+// Versión instalada, estado frente a GitHub y botón para actualizar a mano.
+const mine = chrome.runtime.getManifest().version, vt = $('#vtxt');
+async function showVer(note) {
+  const { upd } = await chrome.storage.local.get('upd'), fresh = upd?.latest && cmp(upd.latest, mine) > 0;
+  vt.innerHTML = `Versión <b>${mine}</b> · ${!upd?.latest ? 'aún sin revisar' : fresh ? `<b style="color:var(--signal)">hay una nueva: ${upd.latest}</b>` : 'actualizada'}${note ? `<br>${note}` : ''}`;
+  $('#vgo').classList.toggle('main', !!fresh);
+}
+$('#vchk').onclick = async () => { vt.textContent = 'Buscando en GitHub…'; try { const v = await latest(); await chrome.storage.local.set({ upd: { latest: v, at: Date.now() } }); showVer(); } catch (e) { showVer('No se pudo revisar: ' + e.message); } };
+$('#vgo').onclick = async () => {
+  vt.textContent = 'Actualizando desde GitHub…';
+  try { if (await call('autoUpdate') === 'ok') return chrome.runtime.reload(); } catch (e) { return showVer('No se pudo actualizar: ' + e.message); }
+  call('library', { hash: '#ayuda/act' }); close(); // falta elegir la carpeta o dar permiso: se hace en la biblioteca
+};
+showVer();
 const pw = $('#power'), S0 = await getSettings();
 const showPower = on => { pw.checked = on; document.body.classList.toggle('off', !on); $('.power span').textContent = on ? 'Kotoba encendido' : 'Kotoba apagado'; };
 showPower(S0.enabled !== false);

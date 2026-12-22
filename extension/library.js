@@ -1396,11 +1396,12 @@ var views = {
     return h`<h1>Favoritos</h1><p class="sub">Lo que marcaste con la estrella.</p>${w.length + l.length + g.length ? "" : h`<div class="empty"><p>Aún no tienes favoritos. Toca ☆ junto a una palabra, frase o forma gramatical.</p></div>`}
       ${w.length ? h`<h2>Palabras <small>${w.length}</small></h2>${list(w, wRow, "")}` : ""}${l.length ? h`<h2>Frases <small>${l.length}</small></h2>${list(l, (x2) => lRow(x2, true), "")}` : ""}${g.length ? h`<h2>Gramática <small>${g.length}</small></h2><ul class="rows">${g.map((x2) => gRow(G.get(x2.id), x2))}</ul>` : ""}`;
   },
-  ayuda() {
+  ayuda(id) {
     setTimeout(() => {
       settingsPanel($("#set"));
       $("#keys").innerHTML = shortcutsHelp();
       updView();
+      if (id === "act") $("#act").scrollIntoView();
     });
     return raw(`<h1>Ayuda y ajustes</h1><h2 id="act">Actualizaciones</h2><div id="upd" class="empty"></div>${help}<h2>Ajustes de los subt\xEDtulos</h2><div id="set" class="empty"></div>`);
   },
@@ -1546,7 +1547,7 @@ async function updView(msg) {
   const fresh = upd?.latest && cmp(upd.latest, mine) > 0;
   box.innerHTML = h`<p>Versión instalada: <b>${mine}</b>${upd?.latest ? h` · en GitHub: <b>${upd.latest}</b>` : ""}${fresh ? h` · <b style="color:var(--signal)">hay una versión nueva</b>` : upd?.latest ? " \xB7 est\xE1s al d\xEDa" : ""}</p>
     <p class="sub">${dir ? `Carpeta de Kotoba: \xAB${dir.name}\xBB.` : "La primera vez que actualices te pedir\xE9 elegir la carpeta de Kotoba (la que cargaste en la p\xE1gina de extensiones). Si te ofrece \xABPermitir en cada visita\xBB, el\xEDgelo para que las actualizaciones autom\xE1ticas funcionen."}</p>
-    <div class="bar"><button class="btn main" data-upd="go" ${raw(fresh ? "" : "disabled")}>Actualizar ahora</button><button class="btn" data-upd="check">Buscar actualización</button>${dir ? h`<button class="btn" data-upd="pick">Cambiar carpeta</button>` : ""}<a class="btn" style="text-decoration:none" target="_blank" rel="noreferrer" href="https://github.com/${REPO}">Ver en GitHub</a></div>
+    <div class="bar"><button class="btn ${fresh ? "main" : ""}" data-upd="go">${fresh ? "Actualizar ahora" : "Reinstalar la \xFAltima versi\xF3n"}</button><button class="btn" data-upd="check">Buscar actualización</button>${dir ? h`<button class="btn" data-upd="pick">Cambiar carpeta</button>` : ""}<a class="btn" style="text-decoration:none" target="_blank" rel="noreferrer" href="https://github.com/${REPO}">Ver en GitHub</a></div>
     <p id="updst" role="status">${msg || ""}</p>`;
 }
 async function updAct(a) {

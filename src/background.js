@@ -14,7 +14,7 @@ async function listen(tab, language, silent) {
   const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
   await call({ op: 'asrStart', streamId, tabId: tab.id, model: settings.model || DEFAULT_MODEL, host: settings.modelHost, language, silent });
 }
-const ENGINE_OPS = new Set(['analyze', 'translate', 'lyrics', 'lyricsSearch', 'word', 'search', 'kanji', 'save', 'fav', 'favWord', 'favGram', 'saveAll', 'fixLine', 'tts', 'jimaku', 'jimakuUpload', 'fetchText', 'favLine', 'putCues', 'getCues', 'heard', 'progress', 'asrStop']);
+const ENGINE_OPS = new Set(['analyze', 'translate', 'lyrics', 'lyricsSearch', 'autoUpdate', 'word', 'search', 'kanji', 'save', 'fav', 'favWord', 'favGram', 'saveAll', 'fixLine', 'tts', 'jimaku', 'jimakuUpload', 'fetchText', 'favLine', 'putCues', 'getCues', 'heard', 'progress', 'asrStop']);
 const ops = {
   asrChunk: async (m, s) => call({ ...m, ...await modelOf(), tabId: s.tab.id }),
   transcribeFile: async (m, s) => call({ ...m, ...await modelOf(), tabId: s.tab.id }),

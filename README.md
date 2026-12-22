@@ -59,7 +59,7 @@ Modo lectura (**Alt+R**): haz clic en cualquier palabra de una página japonesa 
 En la biblioteca, la pestaña «Letras» busca canciones en japonés por título o artista (en japonés o romaji) y las guarda para estudiarlas frase por frase, sin reproducirlas. Mientras escuchas una canción, «Buscar otra letra» abre el buscador si Kotoba no encontró la letra correcta.
 
 ## Actualizaciones desde GitHub
-Kotoba revisa este repositorio cada 6 horas. Cuando hay una versión nueva, el icono muestra **NEW** y se instala con un clic (o sola, si le diste permiso permanente a su carpeta). Interruptor general en el icono para apagarla cuando quieras ver un video sin ayudas.
+Kotoba revisa este repositorio cada 6 horas. Al final del panel del icono ves tu versión, si está actualizada, y los botones «Revisar ahora» y «Actualizar» para hacerlo a mano. Cuando hay una versión nueva, el icono muestra **NEW** y se instala con un clic (o sola, si le diste permiso permanente a su carpeta). Interruptor general en el icono para apagarla cuando quieras ver un video sin ayudas.
 
 ## Guías
 - [Instalar en Brave (Windows, Mac, Linux)](docs/instalar-kotoba-en-brave.md)

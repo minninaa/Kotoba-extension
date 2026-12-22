@@ -253,6 +253,21 @@ var shortcutsHelp = () => h`<div class="keys"><h3>Teclado</h3><table class="cj">
   <p class="bd-ro">En Mac, Alt es la tecla ⌥ Option. Puedes cambiar los atajos en ${PAGES}://extensions/shortcuts.</p>
   <h3>Mouse</h3><table class="cj">${MOUSE.map(([k, t]) => h`<tr><th scope="row">${k}</th><td>${t}</td></tr>`)}</table></div>`;
 
+// src/lib/update.js
+var REPO = "minninaa/Kotoba-extension";
+var RAW2 = `https://raw.githubusercontent.com/${REPO}/main/extension/manifest.json`;
+var ZIP = `https://github.com/${REPO}/archive/refs/heads/main.zip`;
+var cmp = (a, b) => {
+  const x = a.split(".").map(Number), y = b.split(".").map(Number);
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0) ? -1 : 1;
+  return 0;
+};
+async function latest() {
+  const r = await fetch(RAW2 + "?t=" + Date.now(), { cache: "no-store" });
+  if (!r.ok) throw new Error(`GitHub respondi\xF3 con error ${r.status}.`);
+  return (await r.json()).version;
+}
+
 // src/popup.js
 var $ = (s) => document.querySelector(s);
 document.body.classList.toggle("dark", isDark(await getSettings()));
@@ -261,19 +276,34 @@ chrome.storage.onChanged.addListener((c) => {
 });
 var [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 settingsPanel($("#set"));
-{
-  const { upd } = await chrome.storage.local.get("upd"), mine = chrome.runtime.getManifest().version;
-  const newer = upd?.latest && upd.latest.split(".").map(Number).reduce((r, n, i) => r || Math.sign(n - (+mine.split(".")[i] || 0)), 0) > 0;
-  if (newer) {
-    const p = $("#upd");
-    p.hidden = false;
-    p.innerHTML = `Versi\xF3n nueva <b>${upd.latest}</b> disponible. <button class="btn" id="updgo" style="margin-top:6px;width:100%">Actualizar</button>`;
-    $("#updgo").onclick = () => {
-      call("library", { hash: "#ayuda" });
-      close();
-    };
-  }
+var mine = chrome.runtime.getManifest().version;
+var vt = $("#vtxt");
+async function showVer(note) {
+  const { upd } = await chrome.storage.local.get("upd"), fresh = upd?.latest && cmp(upd.latest, mine) > 0;
+  vt.innerHTML = `Versi\xF3n <b>${mine}</b> \xB7 ${!upd?.latest ? "a\xFAn sin revisar" : fresh ? `<b style="color:var(--signal)">hay una nueva: ${upd.latest}</b>` : "actualizada"}${note ? `<br>${note}` : ""}`;
+  $("#vgo").classList.toggle("main", !!fresh);
 }
+$("#vchk").onclick = async () => {
+  vt.textContent = "Buscando en GitHub\u2026";
+  try {
+    const v = await latest();
+    await chrome.storage.local.set({ upd: { latest: v, at: Date.now() } });
+    showVer();
+  } catch (e) {
+    showVer("No se pudo revisar: " + e.message);
+  }
+};
+$("#vgo").onclick = async () => {
+  vt.textContent = "Actualizando desde GitHub\u2026";
+  try {
+    if (await call("autoUpdate") === "ok") return chrome.runtime.reload();
+  } catch (e) {
+    return showVer("No se pudo actualizar: " + e.message);
+  }
+  call("library", { hash: "#ayuda/act" });
+  close();
+};
+showVer();
 var pw = $("#power");
 var S0 = await getSettings();
 var showPower = (on2) => {

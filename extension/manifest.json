@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Kotoba: japonés con anime, videos y música",
   "short_name": "Kotoba",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "minimum_chrome_version": "122",
   "description": "Subtítulos y letras en japonés y español, desglose de cada frase, lectura de carteles y una biblioteca con todo lo que vas aprendiendo.",
   "icons": {
