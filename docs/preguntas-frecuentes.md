@@ -12,7 +12,9 @@
 
 **La primera transcripción tarda.** Se descarga una vez un modelo de voz (cientos de MB); una barra muestra el avance. Con tarjeta gráfica va mucho más rápido.
 
-**¿Se pierde mi biblioteca al actualizar?** No, si reemplazas la carpeta y pulsas recargar. Sí se pierde si pulsas «Quitar».
+**¿Cómo actualizo?** Desde la versión 1.1.0: icono de Kotoba → «Actualizar» cuando aparezca NEW, o biblioteca → «Ayuda y ajustes» → «Actualizar ahora». Con permiso permanente a la carpeta se actualiza solo.
+
+**¿Se pierde mi biblioteca al actualizar?** No. Solo se pierde si pulsas «Quitar» en la página de extensiones.
 
 **¿Qué datos salen de mi computador?** Las frases a Google Traductor, el nombre de canciones a LRCLIB y el del anime a Jimaku. La voz y la lectura de carteles se procesan localmente.
 
@@ -29,3 +31,5 @@
 **Jimaku dice que no tiene el capítulo.** Kotoba revisa todas las fichas del anime, los nombres de los archivos y los .zip. Si dice que nadie ha subido subtítulos, Jimaku no los tiene: usa la escucha del audio. Los .rar y .7z hay que descomprimirlos a mano y arrastrar el capítulo sobre el video.
 
 **¿Qué muestra el panel あ?** Arriba, el estado: video detectado, de dónde sale el japonés, Jimaku y la escucha del audio. Debajo, secciones de Subtítulos, Sincronía, Leer la pantalla, Estudiar y Pantalla y sitio, y los Ajustes plegados. El tema oscuro o claro se cambia en Ajustes → Apariencia.
+
+**¿Puedo apagar Kotoba por un rato?** Sí: el interruptor de arriba en el icono lo apaga en todas las páginas (el icono muestra OFF). Para un solo sitio, usa «Desactivar en (sitio)».

@@ -705,9 +705,10 @@ async function readImage(file) {
 let ident = 0, busyId = false, wasPaused = true, lastPos = 0, missing = 0;
 // El sitio es el de la pestaña, también dentro de reproductores incrustados de otro servidor.
 const SITE_HOST = (() => { const a = location.ancestorOrigins; try { return new URL(a?.length ? a[a.length - 1] : location.origin).hostname; } catch { return location.hostname; } })();
-let offHosts = []; const isOff = () => offHosts.includes(SITE_HOST);
+let offHosts = []; const isOff = () => S?.enabled === false || offHosts.includes(SITE_HOST); // apagado general o solo en este sitio
 chrome.storage.local.get('off').then(r => { offHosts = r.off || []; });
-function sleep() { // Kotoba apagado en este sitio: se quita todo lo que dibuja
+function sleep() { // Kotoba apagado: se quita todo lo que dibuja y se deja de escuchar
+  if (asr === 'on') { call('asrStop').catch(() => {}); asr = ''; } if (bgRun) { bgRun = false; if (media?.el) media.el.playbackRate = 1; }
   if (!root) return; stopAl(); hideNative(false); closePanel(); cur = null; curKey = ''; signs = []; drawSigns(); draw(); $('.fab').style.top = '-99px'; $('.prog').hidden = true; CSS.highlights?.delete('kotoba'); rect = null;
 }
 async function tick() {
@@ -774,7 +775,7 @@ chrome.runtime.onMessage.addListener((m, _s, reply) => {
     if (m.cmd === 'file' && media) { openPanel('menu'); toast('Pulsa «Cargar» en el panel para elegir el archivo.'); }
   }
 });
-chrome.storage.onChanged.addListener(c => { if (c.off) { offHosts = c.off.newValue || []; if (isOff()) sleep(); } if (c.settings) { S = { ...DEFAULTS, ...c.settings.newValue }; if (root) { if (!S.on) hideNative(false); curKey = S.on ? curKey : ''; draw(); } } });
+chrome.storage.onChanged.addListener(c => { if (c.off) { offHosts = c.off.newValue || []; if (isOff()) sleep(); } if (c.settings) { S = { ...DEFAULTS, ...c.settings.newValue }; if (isOff()) return sleep(); if (root) { if (!S.on) hideNative(false); curKey = S.on ? curKey : ''; draw(); } } });
 addEventListener('drop', e => { const f = e.dataTransfer?.files?.[0]; if (f && media && vid && /\.(srt|vtt|ass|ssa|lrc)$/i.test(f.name)) { e.preventDefault(); e.stopPropagation(); loadFile(f); } }, true);
 addEventListener('dragover', e => { if (media && e.dataTransfer?.types?.includes('Files')) e.preventDefault(); }, true);
 getSettings().then(s => { S = s; const loop = async () => { try { await tick(); } catch (e) { if (!chrome.runtime?.id) return host?.remove(); console.warn('Kotoba', e); } setTimeout(loop, 150); }; loop(); });

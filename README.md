@@ -55,6 +55,9 @@ Modo lectura (**Alt+R**): haz clic en cualquier palabra de una página japonesa 
 
 ![Resumen de un capítulo: palabras más usadas en el anime](docs/img/biblioteca-resumen-palabras-capitulo-anime.png)
 
+## Actualizaciones desde GitHub
+Kotoba revisa este repositorio cada 6 horas. Cuando hay una versión nueva, el icono muestra **NEW** y se instala con un clic (o sola, si le diste permiso permanente a su carpeta). Interruptor general en el icono para apagarla cuando quieras ver un video sin ayudas.
+
 ## Guías
 - [Instalar en Brave (Windows, Mac, Linux)](docs/instalar-kotoba-en-brave.md)
 - [Instalar en Opera GX (Windows, Mac)](docs/instalar-kotoba-en-opera-gx.md)

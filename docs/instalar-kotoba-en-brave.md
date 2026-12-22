@@ -18,8 +18,12 @@ Kotoba se instala como extensión «sin empaquetar»: Brave la carga directament
 Al instalar se abre la biblioteca en «Ayuda y ajustes». Recarga las pestañas de video que ya tenías abiertas.
 
 ## 3. Actualizar
-Reemplaza el contenido de la carpeta por la versión nueva y pulsa el botón **recargar** (flecha circular) de Kotoba en `brave://extensions`. Tu biblioteca se conserva.
-**No pulses «Quitar»**: eso borra tu historial, palabras y favoritos.
+Desde la versión 1.1.0, Kotoba se actualiza desde GitHub:
+- El icono muestra **NEW** cuando hay una versión nueva. Pulsa **«Actualizar»** en el icono, o ve a la biblioteca → **«Ayuda y ajustes» → «Actualizaciones» → «Actualizar ahora»**.
+- La primera vez te pide elegir la carpeta de Kotoba (la que cargaste en la página de extensiones). Si el navegador ofrece **«Permitir en cada visita»**, elígelo: así se actualiza solo, cuando no estás escuchando nada.
+- Tu historial, palabras y favoritos se conservan. **No pulses «Quitar»** en la página de extensiones: eso borra tu biblioteca.
+
+Si tienes la versión 1.0.0, actualiza una vez a mano: reemplaza el contenido de la carpeta por la versión nueva y pulsa recargar en la página de extensiones.
 
 ## Notas
 - Al abrir Brave puede aparecer un aviso sobre extensiones en modo de desarrollador: es normal.

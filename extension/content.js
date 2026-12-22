@@ -593,7 +593,7 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
     if (r.err) throw new Error(r.err);
     return r.ok;
   }
-  var DEFAULTS = { on: true, mode: "replace", showEs: true, furigana: true, romaji: false, colors: true, size: 100, sizeEs: 100, pos: 8, bg: 45, autoSigns: false, posTop: 78, theme: "dark", liveSigns: true, autoListen: true, bgRate: "1", jimakuKey: "", hoverPause: true, model: "onnx-community/whisper-small" };
+  var DEFAULTS = { enabled: true, autoUpdate: true, on: true, mode: "replace", showEs: true, furigana: true, romaji: false, colors: true, size: 100, sizeEs: 100, pos: 8, bg: 45, autoSigns: false, posTop: 78, theme: "dark", liveSigns: true, autoListen: true, bgRate: "1", jimakuKey: "", hoverPause: true, model: "onnx-community/whisper-small" };
   var getSettings = async () => ({ ...DEFAULTS, ...(await chrome.storage.local.get("settings")).settings });
   var setSettings = async (p) => {
     const s = { ...await getSettings(), ...p };
@@ -694,6 +694,9 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
     ["Carteles", [
       ["liveSigns", "Traducir carteles en vivo", void 0, "Lee la imagen cada uno o dos segundos mientras se reproduce. Desact\xEDvalo si el video va lento."],
       ["autoSigns", "Leer carteles al pausar"]
+    ]],
+    ["Actualizaciones", [
+      ["autoUpdate", "Actualizar autom\xE1ticamente desde GitHub", void 0, "Solo si ya elegiste la carpeta de Kotoba con permiso permanente. Se actualiza cuando no est\xE1s escuchando nada."]
     ]],
     ["Jimaku", [
       ["jimakuKey", "Clave de Jimaku", "text", "Opcional. Crea una cuenta gratis en jimaku.cc y copia tu clave de API: los cap\xEDtulos de anime traen el japon\xE9s completo desde el inicio, tambi\xE9n en Crunchyroll."]
@@ -2200,11 +2203,20 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
     }
   })();
   var offHosts = [];
-  var isOff = () => offHosts.includes(SITE_HOST);
+  var isOff = () => S?.enabled === false || offHosts.includes(SITE_HOST);
   chrome.storage.local.get("off").then((r) => {
     offHosts = r.off || [];
   });
   function sleep() {
+    if (asr === "on") {
+      call("asrStop").catch(() => {
+      });
+      asr = "";
+    }
+    if (bgRun) {
+      bgRun = false;
+      if (media?.el) media.el.playbackRate = 1;
+    }
     if (!root) return;
     stopAl();
     hideNative(false);
@@ -2401,6 +2413,7 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
     }
     if (c.settings) {
       S = { ...DEFAULTS, ...c.settings.newValue };
+      if (isOff()) return sleep();
       if (root) {
         if (!S.on) hideNative(false);
         curKey = S.on ? curKey : "";

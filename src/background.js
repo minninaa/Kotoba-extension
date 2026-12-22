@@ -1,4 +1,5 @@
 // Service worker: puente entre las páginas y el motor.
+import { cmp, latest } from './lib/update.js';
 let making;
 async function engine() {
   if ((await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] })).length) return;
@@ -32,6 +33,7 @@ const ops = {
     try { await chrome.tabs.create({ url: opera ? 'opera://settings/?search=hardware' : 'chrome://settings/system' }); } catch { await chrome.tabs.create({ url: 'chrome://settings/?search=hardware' }); }
     return true;
   },
+  checkUpdate: () => checkUpdate().then(() => true),
   library: m => chrome.tabs.create({ url: 'library.html' + (m.hash || '') }).then(() => true),
 };
 chrome.runtime.onMessage.addListener((m, s, reply) => {
@@ -44,7 +46,29 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
 // Archivos de subtítulos que descarga el propio reproductor (Crunchyroll los dibuja en un lienzo y no se pueden leer de otra forma).
 const SUB = /\.(ass|ssa|vtt|srt)(\?|$)|subtitle|caption|timedtext|(crunchyroll|vrv\.co|vrv\.).*\.txt(\?|$)/i, MEDIA = /\.(m4s|mp4|ts|m3u8|mpd|js|css|png|jpe?g|webp|woff2?|json)(\?|$)/i;
 chrome.webRequest.onCompleted.addListener(d => { if (d.tabId >= 0 && SUB.test(d.url) && !MEDIA.test(d.url)) chrome.tabs.sendMessage(d.tabId, { op: 'subfile', url: d.url }).catch(() => {}); }, { urls: ['<all_urls>'] });
+// Interruptor general: el icono muestra OFF mientras Kotoba está apagado.
+async function badge() {
+  const { settings: s = {}, upd } = await chrome.storage.local.get(['settings', 'upd']), fresh = upd?.latest && cmp(upd.latest, chrome.runtime.getManifest().version) > 0;
+  chrome.action.setBadgeBackgroundColor({ color: s.enabled === false ? '#5b6875' : '#00875a' });
+  chrome.action.setBadgeText({ text: s.enabled === false ? 'OFF' : fresh ? 'NEW' : '' });
+}
+badge();
+chrome.storage.onChanged.addListener(c => { if (c.settings || c.upd) badge(); });
+// Actualizaciones: se revisa GitHub al abrir el navegador y cada 6 horas.
+async function checkUpdate() {
+  try {
+    const v = await latest(); await chrome.storage.local.set({ upd: { latest: v, at: Date.now() } });
+    if (cmp(v, chrome.runtime.getManifest().version) <= 0) return;
+    const { settings: s = {} } = await chrome.storage.local.get('settings');
+    if (s.autoUpdate === false || s.enabled === false || (await chrome.tabs.query({ audible: true })).length) return; // no se reinicia mientras suena algo
+    if (await call({ op: 'autoUpdate' }) === 'ok') chrome.runtime.reload();
+  } catch { /* sin conexión: se intenta en la próxima revisión */ }
+}
+chrome.alarms.create('upd', { periodInMinutes: 360, delayInMinutes: 1 });
+chrome.alarms.onAlarm.addListener(a => { if (a.name === 'upd') checkUpdate(); });
+chrome.runtime.onStartup.addListener(checkUpdate);
 chrome.commands.onCommand.addListener(async (cmd, tab) => {
+  if (cmd === 'power') { const { settings = {} } = await chrome.storage.local.get('settings'); return chrome.storage.local.set({ settings: { ...settings, enabled: settings.enabled === false } }); }
   if (!tab?.id) return;
   if (cmd === 'listen') return listen(tab).catch(e => chrome.tabs.sendMessage(tab.id, { op: 'asr', state: 'error', error: e.message }).catch(() => {}));
   chrome.tabs.sendMessage(tab.id, { op: 'command', cmd }).catch(() => {});

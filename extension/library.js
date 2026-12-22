@@ -11,7 +11,7 @@ var Raw = class {
 };
 var raw = (s) => new Raw(s);
 var out = (v) => v instanceof Raw ? v.s : Array.isArray(v) ? v.map(out).join("") : v === false || v == null ? "" : esc(v);
-var h = (st, ...v) => raw(st.reduce((a, s, i) => a + out(v[i - 1]) + s));
+var h = (st, ...v) => raw(st.reduce((a, s, i2) => a + out(v[i2 - 1]) + s));
 
 // src/lib/db.js
 var STORES = { videos: "id", lines: "id", words: "k", grammar: "id", tr: "k", cues: "id" };
@@ -70,14 +70,14 @@ var toHira = (s) => (s || "").replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c
 var hasKanji = (s) => /[一-龯々㐀-䶵〆]/.test(s);
 var scriptOf = (s) => hasKanji(s) ? "kanji" : /[ァ-ヶ]/.test(s) ? "katakana" : "hiragana";
 var R = {};
-"\u3042a \u3044i \u3046u \u3048e \u304Ao \u304Bka \u304Dki \u304Fku \u3051ke \u3053ko \u3055sa \u3057shi \u3059su \u305Bse \u305Dso \u305Fta \u3061chi \u3064tsu \u3066te \u3068to \u306Ana \u306Bni \u306Cnu \u306Dne \u306Eno \u306Fha \u3072hi \u3075fu \u3078he \u307Bho \u307Ema \u307Fmi \u3080mu \u3081me \u3082mo \u3084ya \u3086yu \u3088yo \u3089ra \u308Ari \u308Bru \u308Cre \u308Dro \u308Fwa \u3092o \u3093n \u304Cga \u304Egi \u3050gu \u3052ge \u3054go \u3056za \u3058ji \u305Azu \u305Cze \u305Ezo \u3060da \u3062ji \u3065zu \u3067de \u3069do \u3070ba \u3073bi \u3076bu \u3079be \u307Cbo \u3071pa \u3074pi \u3077pu \u307Ape \u307Dpo \u3094vu \u3041a \u3043i \u3045u \u3047e \u3049o \u3083ya \u3085yu \u3087yo".split(" ").forEach((x) => {
-  R[x[0]] = x.slice(1);
+"\u3042a \u3044i \u3046u \u3048e \u304Ao \u304Bka \u304Dki \u304Fku \u3051ke \u3053ko \u3055sa \u3057shi \u3059su \u305Bse \u305Dso \u305Fta \u3061chi \u3064tsu \u3066te \u3068to \u306Ana \u306Bni \u306Cnu \u306Dne \u306Eno \u306Fha \u3072hi \u3075fu \u3078he \u307Bho \u307Ema \u307Fmi \u3080mu \u3081me \u3082mo \u3084ya \u3086yu \u3088yo \u3089ra \u308Ari \u308Bru \u308Cre \u308Dro \u308Fwa \u3092o \u3093n \u304Cga \u304Egi \u3050gu \u3052ge \u3054go \u3056za \u3058ji \u305Azu \u305Cze \u305Ezo \u3060da \u3062ji \u3065zu \u3067de \u3069do \u3070ba \u3073bi \u3076bu \u3079be \u307Cbo \u3071pa \u3074pi \u3077pu \u307Ape \u307Dpo \u3094vu \u3041a \u3043i \u3045u \u3047e \u3049o \u3083ya \u3085yu \u3087yo".split(" ").forEach((x2) => {
+  R[x2[0]] = x2.slice(1);
 });
 function romaji(kana) {
   const h2 = toHira(kana);
   let o = "";
-  for (let i = 0; i < h2.length; i++) {
-    const c = h2[i], n = h2[i + 1];
+  for (let i2 = 0; i2 < h2.length; i2++) {
+    const c = h2[i2], n = h2[i2 + 1];
     if (c === "\u3063") {
       const r2 = R[n] || "";
       o += r2.startsWith("ch") ? "t" : r2[0] || "";
@@ -95,10 +95,10 @@ function romaji(kana) {
     if (n && "\u3083\u3085\u3087".includes(n) && r.endsWith("i")) {
       const y = R[n];
       r = r.slice(0, -1) + (/(sh|ch|j)$/.test(r.slice(0, -1)) ? y.slice(1) : y);
-      i++;
+      i2++;
     } else if (n && "\u3041\u3043\u3045\u3047\u3049".includes(n) && /[ふてでゔうつしじち]/.test(c)) {
       r = (c === "\u3046" ? "w" : r.replace(/[aiueo]$/, "")) + R[n];
-      i++;
+      i2++;
     }
     o += r;
   }
@@ -112,12 +112,12 @@ var CSS = '.card{font-family:"Hiragino Sans","Yu Gothic","Noto Sans JP",sans-ser
 var BACK = "{{FrontSide}}<hr id=answer><div>{{Lectura}}</div><div class=m>{{Significado}}</div><div class=ex>{{Ejemplo}}<br><small>{{Traducci\xF3n}}</small></div><p class=src>{{Fuente}} {{Nivel}}</p>{{Audio}}";
 var esc2 = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 var ttsUrl = (t) => "https://translate.google.com/translate_tts?" + new URLSearchParams({ ie: "UTF-8", tl: "ja", client: "tw-ob", q: t.slice(0, 190) });
-function noteFields(x) {
-  if (x.w) {
-    const ex = x.ex ? esc2(x.ex.ja).replaceAll(esc2(x.w), `<b>${esc2(x.w)}</b>`) : "";
-    return { Frente: esc2(x.w), Lectura: x.r && x.r !== x.w ? `${esc2(x.r)} \xB7 ${romaji(x.r)}` : romaji(x.r || x.w), Significado: esc2(x.es || x.en || ""), Ejemplo: ex, Traducci\u00F3n: esc2(x.ex?.es || ""), Fuente: esc2(x.ex?.src || ""), Nivel: x.lv ? "N" + x.lv : "", Audio: "", say: x.w };
+function noteFields(x2) {
+  if (x2.w) {
+    const ex = x2.ex ? esc2(x2.ex.ja).replaceAll(esc2(x2.w), `<b>${esc2(x2.w)}</b>`) : "";
+    return { Frente: esc2(x2.w), Lectura: x2.r && x2.r !== x2.w ? `${esc2(x2.r)} \xB7 ${romaji(x2.r)}` : romaji(x2.r || x2.w), Significado: esc2(x2.es || x2.en || ""), Ejemplo: ex, Traducci\u00F3n: esc2(x2.ex?.es || ""), Fuente: esc2(x2.ex?.src || ""), Nivel: x2.lv ? "N" + x2.lv : "", Audio: "", say: x2.w };
   }
-  return { Frente: esc2(x.ja), Lectura: x.reading ? `${esc2(x.reading)}<br><small>${romaji(x.reading)}</small>` : "", Significado: esc2(x.es || ""), Ejemplo: "", Traducci\u00F3n: "", Fuente: esc2(x.src || ""), Nivel: x.lv ? "N" + x.lv : "", Audio: "", say: x.ja };
+  return { Frente: esc2(x2.ja), Lectura: x2.reading ? `${esc2(x2.reading)}<br><small>${romaji(x2.reading)}</small>` : "", Significado: esc2(x2.es || ""), Ejemplo: "", Traducci\u00F3n: "", Fuente: esc2(x2.src || ""), Nivel: x2.lv ? "N" + x2.lv : "", Audio: "", say: x2.ja };
 }
 function ankiFile(notes, deck) {
   const clean = (s) => s.replace(/[\t\n\r]/g, " ");
@@ -141,7 +141,7 @@ async function sendToAnki(notes, deck, onStep = () => {
   if (!(await ac("modelNames")).includes(MODEL)) await ac("createModel", { modelName: MODEL, inOrderFields: FIELDS, css: CSS, isCloze: false, cardTemplates: [{ Name: "Reconocer", Front: "<div class=ja>{{Frente}}</div>", Back: BACK }] });
   await ac("createDeck", { deck });
   let added = 0, dup = 0;
-  for (const [i, { say: say2, ...fields }] of notes.entries()) {
+  for (const [i2, { say: say2, ...fields }] of notes.entries()) {
     try {
       await ac("addNote", { note: { deckName: deck, modelName: MODEL, fields, tags: ["kotoba"], options: { allowDuplicate: false, duplicateScope: "deck" }, audio: [{ url: ttsUrl(say2), filename: `kotoba-${encodeURIComponent(say2).replace(/%/g, "").slice(0, 60)}.mp3`, fields: ["Audio"] }] } });
       added++;
@@ -149,7 +149,7 @@ async function sendToAnki(notes, deck, onStep = () => {
       if (/duplicate/i.test(e.message)) dup++;
       else throw e;
     }
-    onStep(i + 1, notes.length);
+    onStep(i2 + 1, notes.length);
   }
   return { added, dup };
 }
@@ -160,14 +160,575 @@ function toSrt(lines, withEs) {
     const ms = Math.max(0, Math.round(s * 1e3)), p2 = (n, w = 2) => String(n).padStart(w, "0");
     return `${p2(Math.floor(ms / 36e5))}:${p2(Math.floor(ms / 6e4) % 60)}:${p2(Math.floor(ms / 1e3) % 60)},${p2(ms % 1e3, 3)}`;
   };
-  return lines.map((l, i) => `${i + 1}
+  return lines.map((l, i2) => `${i2 + 1}
 ${ts(l.t)} --> ${ts(Math.max(l.end, l.t + 1))}
 ${l.ja}${withEs && l.es ? "\n" + l.es : ""}
 `).join("\n");
 }
 
+// node_modules/fflate/esm/browser.js
+var u8 = Uint8Array;
+var u16 = Uint16Array;
+var i32 = Int32Array;
+var fleb = new u8([
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  1,
+  1,
+  1,
+  2,
+  2,
+  2,
+  2,
+  3,
+  3,
+  3,
+  3,
+  4,
+  4,
+  4,
+  4,
+  5,
+  5,
+  5,
+  5,
+  0,
+  /* unused */
+  0,
+  0,
+  /* impossible */
+  0
+]);
+var fdeb = new u8([
+  0,
+  0,
+  0,
+  0,
+  1,
+  1,
+  2,
+  2,
+  3,
+  3,
+  4,
+  4,
+  5,
+  5,
+  6,
+  6,
+  7,
+  7,
+  8,
+  8,
+  9,
+  9,
+  10,
+  10,
+  11,
+  11,
+  12,
+  12,
+  13,
+  13,
+  /* unused */
+  0,
+  0
+]);
+var clim = new u8([16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15]);
+var freb = function(eb, start) {
+  var b = new u16(31);
+  for (var i2 = 0; i2 < 31; ++i2) {
+    b[i2] = start += 1 << eb[i2 - 1];
+  }
+  var r = new i32(b[30]);
+  for (var i2 = 1; i2 < 30; ++i2) {
+    for (var j = b[i2]; j < b[i2 + 1]; ++j) {
+      r[j] = j - b[i2] << 5 | i2;
+    }
+  }
+  return { b, r };
+};
+var _a = freb(fleb, 2);
+var fl = _a.b;
+var revfl = _a.r;
+fl[28] = 258, revfl[258] = 28;
+var _b = freb(fdeb, 0);
+var fd = _b.b;
+var revfd = _b.r;
+var rev = new u16(32768);
+for (i = 0; i < 32768; ++i) {
+  x = (i & 43690) >> 1 | (i & 21845) << 1;
+  x = (x & 52428) >> 2 | (x & 13107) << 2;
+  x = (x & 61680) >> 4 | (x & 3855) << 4;
+  rev[i] = ((x & 65280) >> 8 | (x & 255) << 8) >> 1;
+}
+var x;
+var i;
+var hMap = (function(cd, mb, r) {
+  var s = cd.length;
+  var i2 = 0;
+  var l = new u16(mb);
+  for (; i2 < s; ++i2) {
+    if (cd[i2])
+      ++l[cd[i2] - 1];
+  }
+  var le = new u16(mb);
+  for (i2 = 1; i2 < mb; ++i2) {
+    le[i2] = le[i2 - 1] + l[i2 - 1] << 1;
+  }
+  var co;
+  if (r) {
+    co = new u16(1 << mb);
+    var rvb = 15 - mb;
+    for (i2 = 0; i2 < s; ++i2) {
+      if (cd[i2]) {
+        var sv = i2 << 4 | cd[i2];
+        var r_1 = mb - cd[i2];
+        var v = le[cd[i2] - 1]++ << r_1;
+        for (var m = v | (1 << r_1) - 1; v <= m; ++v) {
+          co[rev[v] >> rvb] = sv;
+        }
+      }
+    }
+  } else {
+    co = new u16(s);
+    for (i2 = 0; i2 < s; ++i2) {
+      if (cd[i2]) {
+        co[i2] = rev[le[cd[i2] - 1]++] >> 15 - cd[i2];
+      }
+    }
+  }
+  return co;
+});
+var flt = new u8(288);
+for (i = 0; i < 144; ++i)
+  flt[i] = 8;
+var i;
+for (i = 144; i < 256; ++i)
+  flt[i] = 9;
+var i;
+for (i = 256; i < 280; ++i)
+  flt[i] = 7;
+var i;
+for (i = 280; i < 288; ++i)
+  flt[i] = 8;
+var i;
+var fdt = new u8(32);
+for (i = 0; i < 32; ++i)
+  fdt[i] = 5;
+var i;
+var flrm = /* @__PURE__ */ hMap(flt, 9, 1);
+var fdrm = /* @__PURE__ */ hMap(fdt, 5, 1);
+var max = function(a) {
+  var m = a[0];
+  for (var i2 = 1; i2 < a.length; ++i2) {
+    if (a[i2] > m)
+      m = a[i2];
+  }
+  return m;
+};
+var bits = function(d, p2, m) {
+  var o = p2 / 8 | 0;
+  return (d[o] | d[o + 1] << 8) >> (p2 & 7) & m;
+};
+var bits16 = function(d, p2) {
+  var o = p2 / 8 | 0;
+  return (d[o] | d[o + 1] << 8 | d[o + 2] << 16) >> (p2 & 7);
+};
+var shft = function(p2) {
+  return (p2 + 7) / 8 | 0;
+};
+var slc = function(v, s, e) {
+  if (s == null || s < 0)
+    s = 0;
+  if (e == null || e > v.length)
+    e = v.length;
+  return new u8(v.subarray(s, e));
+};
+var ec = [
+  "unexpected EOF",
+  "invalid block type",
+  "invalid length/literal",
+  "invalid distance",
+  "stream finished",
+  "no stream handler",
+  ,
+  // determined by compression function
+  "no callback",
+  "invalid UTF-8 data",
+  "invalid extra field",
+  "date not in range 1980-2099",
+  "filename too long",
+  "stream finishing",
+  "invalid zip data",
+  // determined by unknown compression method
+  "comment too long"
+];
+var err = function(ind, msg, nt) {
+  var e = new Error(msg || ec[ind]);
+  e.code = ind;
+  if (Error.captureStackTrace)
+    Error.captureStackTrace(e, err);
+  if (!nt)
+    throw e;
+  return e;
+};
+var inflt = function(dat, st, buf, dict) {
+  var sl = dat.length, dl = dict ? dict.length : 0, tbts = sl * 8;
+  var noBuf = !buf, fst = st.i;
+  var resize = noBuf || fst != 2;
+  var final = st.f || 0, pos = st.p || 0, bt = st.b || 0, lm = st.l, dm = st.d, lbt = st.m, dbt = st.n;
+  if (!sl || final && !lm)
+    return noBuf ? new u8(0) : buf.subarray(0, st.b || 0);
+  if (noBuf)
+    buf = new u8(sl * 3);
+  var cbuf = function(l2) {
+    var bl = buf.length;
+    if (l2 > bl) {
+      var nbuf = new u8(Math.max(bl * 2, l2));
+      nbuf.set(buf);
+      buf = nbuf;
+    }
+  };
+  do {
+    if (!lm) {
+      final = bits(dat, pos, 1);
+      var type = bits(dat, pos + 1, 3);
+      pos += 3;
+      if (!type) {
+        var s = shft(pos) + 4, l = dat[s - 4] | dat[s - 3] << 8, t = s + l;
+        if (t > sl) {
+          if (fst)
+            err(0);
+          break;
+        }
+        if (resize)
+          cbuf(bt + l);
+        buf.set(dat.subarray(s, Math.min(t, s + buf.length - bt)), bt);
+        st.b = bt += l, st.p = pos = t * 8, st.f = final;
+        continue;
+      } else if (type == 1)
+        lm = flrm, dm = fdrm, lbt = 9, dbt = 5;
+      else if (type == 2) {
+        var hLit = bits(dat, pos, 31) + 257, hcLen = bits(dat, pos + 10, 15) + 4;
+        var tl = hLit + bits(dat, pos + 5, 31) + 1;
+        pos += 14;
+        var ldt = new u8(tl);
+        var clt = new u8(19);
+        for (var i2 = 0; i2 < hcLen; ++i2) {
+          clt[clim[i2]] = bits(dat, pos + i2 * 3, 7);
+        }
+        pos += hcLen * 3;
+        var clb = max(clt), clbmsk = (1 << clb) - 1;
+        var clm = hMap(clt, clb, 1);
+        for (var i2 = 0; i2 < tl; ) {
+          var r = clm[bits(dat, pos, clbmsk)];
+          pos += r & 15;
+          var s = r >> 4;
+          if (s < 16) {
+            ldt[i2++] = s;
+          } else {
+            var c = 0, n = 0;
+            if (s == 16)
+              n = 3 + bits(dat, pos, 3), pos += 2, c = ldt[i2 - 1];
+            else if (s == 17)
+              n = 3 + bits(dat, pos, 7), pos += 3;
+            else if (s == 18)
+              n = 11 + bits(dat, pos, 127), pos += 7;
+            while (n--)
+              ldt[i2++] = c;
+          }
+        }
+        var lt = ldt.subarray(0, hLit), dt = ldt.subarray(hLit);
+        lbt = max(lt);
+        dbt = max(dt);
+        lm = hMap(lt, lbt, 1);
+        dm = hMap(dt, dbt, 1);
+      } else
+        err(1);
+      if (pos > tbts) {
+        if (fst)
+          err(0);
+        break;
+      }
+    }
+    if (resize)
+      cbuf(bt + 131072);
+    var lms = (1 << lbt) - 1, dms = (1 << dbt) - 1;
+    var lpos = pos;
+    for (; ; lpos = pos) {
+      var c = lm[bits16(dat, pos) & lms], sym = c >> 4;
+      pos += c & 15;
+      if (pos > tbts) {
+        if (fst)
+          err(0);
+        break;
+      }
+      if (!c)
+        err(2);
+      if (sym < 256)
+        buf[bt++] = sym;
+      else if (sym == 256) {
+        lpos = pos, lm = null;
+        break;
+      } else {
+        var add = sym - 254;
+        if (sym > 264) {
+          var i2 = sym - 257, b = fleb[i2];
+          add = bits(dat, pos, (1 << b) - 1) + fl[i2];
+          pos += b;
+        }
+        var d = dm[bits16(dat, pos) & dms], dsym = d >> 4;
+        if (!d)
+          err(3);
+        pos += d & 15;
+        var dt = fd[dsym];
+        if (dsym > 3) {
+          var b = fdeb[dsym];
+          dt += bits16(dat, pos) & (1 << b) - 1, pos += b;
+        }
+        if (pos > tbts) {
+          if (fst)
+            err(0);
+          break;
+        }
+        if (resize)
+          cbuf(bt + 131072);
+        var end = bt + add;
+        if (bt < dt) {
+          var shift = dl - dt, dend = Math.min(dt, end);
+          if (shift + bt < 0)
+            err(3);
+          for (; bt < dend; ++bt)
+            buf[bt] = dict[shift + bt];
+        }
+        for (; bt < end; ++bt)
+          buf[bt] = buf[bt - dt];
+      }
+    }
+    st.l = lm, st.p = lpos, st.b = bt, st.f = final;
+    if (lm)
+      final = 1, st.m = lbt, st.d = dm, st.n = dbt;
+  } while (!final && (resize || bt < buf.length));
+  return bt != buf.length && noBuf ? slc(buf, 0, bt) : buf.subarray(0, bt);
+};
+var et = /* @__PURE__ */ new u8(0);
+var b2 = function(d, b) {
+  return d[b] | d[b + 1] << 8;
+};
+var b4 = function(d, b) {
+  return (d[b] | d[b + 1] << 8 | d[b + 2] << 16 | d[b + 3] << 24) >>> 0;
+};
+var b8 = function(d, b) {
+  return b4(d, b) + b4(d, b + 4) * 4294967296;
+};
+function inflateSync(data, opts) {
+  return inflt(data, { i: 2 }, opts && opts.out, opts && opts.dictionary);
+}
+var td = typeof TextDecoder != "undefined" && /* @__PURE__ */ new TextDecoder();
+var tds = 0;
+try {
+  td.decode(et, { stream: true });
+  tds = 1;
+} catch (e) {
+}
+var dutf8 = function(d) {
+  for (var r = "", i2 = 0; ; ) {
+    var c = d[i2++];
+    var eb = (c > 127) + (c > 223) + (c > 239);
+    if (i2 + eb > d.length)
+      return { s: r, r: slc(d, i2 - 1) };
+    if (!eb)
+      r += String.fromCharCode(c);
+    else if (eb == 3) {
+      c = ((c & 15) << 18 | (d[i2++] & 63) << 12 | (d[i2++] & 63) << 6 | d[i2++] & 63) - 65536, r += String.fromCharCode(55296 | c >> 10, 56320 | c & 1023);
+    } else if (eb & 1)
+      r += String.fromCharCode((c & 31) << 6 | d[i2++] & 63);
+    else
+      r += String.fromCharCode((c & 15) << 12 | (d[i2++] & 63) << 6 | d[i2++] & 63);
+  }
+};
+function strFromU8(dat, latin1) {
+  if (latin1) {
+    var r = "";
+    for (var i2 = 0; i2 < dat.length; i2 += 16384)
+      r += String.fromCharCode.apply(null, dat.subarray(i2, i2 + 16384));
+    return r;
+  } else if (td) {
+    return td.decode(dat);
+  } else {
+    var _a2 = dutf8(dat), s = _a2.s, r = _a2.r;
+    if (r.length)
+      err(8);
+    return s;
+  }
+}
+var slzh = function(d, b) {
+  return b + 30 + b2(d, b + 26) + b2(d, b + 28);
+};
+var dzs = function(d, u, c) {
+  return u ? strFromU8(d) : c ? c(d) : strFromU8(d, true);
+};
+var rzd = function(e) {
+  return new Date((e >> 25) + 1980, (e >> 21 & 15) - 1, e >> 16 & 31, e >> 11 & 31, e >> 5 & 63, (e & 31) << 1);
+};
+var zh = function(d, b, c) {
+  var fnl = b2(d, b + 28), efl = b2(d, b + 30), fn = dzs(d.subarray(b + 46, b + 46 + fnl), b2(d, b + 8) & 2048, c), es = b + 46 + fnl;
+  var _a2 = z64hs(d, es, efl, b4(d, b + 20), b4(d, b + 24), b4(d, b + 42)), sc = _a2[0], su = _a2[1], off = _a2[2];
+  return [b2(d, b + 10), rzd(b4(d, b + 12)), sc, su, fn, es + efl + b2(d, b + 32), b4(d, b + 38), off];
+};
+var z64hs = function(d, b, l, sc, su, off) {
+  var nsc = sc == 4294967295, nsu = su == 4294967295, noff = off == 4294967295, e = b + l;
+  var nf = nsc + nsu + noff;
+  if (nf) {
+    for (; b + 4 < e; b += 4 + b2(d, b + 2)) {
+      if (b2(d, b) == 1) {
+        return [
+          nsc ? b8(d, b + 4 + 8 * nsu) : sc,
+          nsu ? b8(d, b + 4) : su,
+          noff ? b8(d, b + 4 + 8 * (nsu + nsc)) : off,
+          1
+        ];
+      }
+    }
+  }
+  return [sc, su, off, 0];
+};
+function unzipSync(data, opts) {
+  var files = /* @__PURE__ */ Object.create(null);
+  var l = data.length;
+  var e = l - 22;
+  for (; b4(data, e) != 101010256; --e) {
+    if (e < 0 || l - e > 65558)
+      err(13);
+  }
+  ;
+  var c = b2(data, e + 8);
+  var o = b4(data, e + 16);
+  if (b4(data, e - 20) == 117853008) {
+    var ze = b8(data, e - 12);
+    if (b4(data, ze) == 101075792) {
+      c = b4(data, ze + 32);
+      o = b8(data, ze + 48);
+    }
+  }
+  if (!c)
+    return files;
+  var fltr = opts && opts.filter;
+  var fnd = opts && opts.filenameDecoder;
+  for (var i2 = 0; i2 < c; ++i2) {
+    var _a2 = zh(data, o, fnd), c_1 = _a2[0], mtm = _a2[1], sc = _a2[2], su = _a2[3], fn = _a2[4], no = _a2[5], ea = _a2[6], off = _a2[7], b = slzh(data, off);
+    o = no;
+    if (o > l || b + sc > l || c_1 == 8 && su > sc * 1032)
+      err(13);
+    if (!fltr || fltr({
+      name: fn,
+      compression: c_1,
+      mtime: mtm,
+      attrs: ea,
+      size: sc,
+      originalSize: su
+    })) {
+      if (!c_1)
+        files[fn] = slc(data, b, b + sc);
+      else if (c_1 == 8)
+        files[fn] = inflateSync(data.subarray(b, b + sc), { out: new u8(su) });
+      else
+        err(14, "unknown compression type " + c_1);
+    }
+  }
+  return files;
+}
+
+// src/lib/update.js
+var REPO = "minninaa/Kotoba-extension";
+var RAW = `https://raw.githubusercontent.com/${REPO}/main/extension/manifest.json`;
+var ZIP = `https://github.com/${REPO}/archive/refs/heads/main.zip`;
+var cmp = (a, b) => {
+  const x2 = a.split(".").map(Number), y = b.split(".").map(Number);
+  for (let i2 = 0; i2 < 3; i2++) if ((x2[i2] || 0) !== (y[i2] || 0)) return (x2[i2] || 0) < (y[i2] || 0) ? -1 : 1;
+  return 0;
+};
+async function latest() {
+  const r = await fetch(RAW + "?t=" + Date.now(), { cache: "no-store" });
+  if (!r.ok) throw new Error(`GitHub respondi\xF3 con error ${r.status}.`);
+  return (await r.json()).version;
+}
+var idb = () => new Promise((ok, no) => {
+  const r = indexedDB.open("kotoba-upd", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("kv");
+  r.onsuccess = () => ok(r.result);
+  r.onerror = () => no(r.error);
+});
+var kv = async (k, v) => {
+  const d = await idb();
+  return new Promise((ok, no) => {
+    const t = d.transaction("kv", v === void 0 ? "readonly" : "readwrite"), s = t.objectStore("kv"), q2 = v === void 0 ? s.get(k) : s.put(v, k);
+    t.oncomplete = () => ok(q2.result);
+    t.onerror = () => no(t.error);
+  });
+};
+var savedFolder = () => kv("dir");
+async function kotobaFolder(dir) {
+  const read = async (d) => {
+    try {
+      return JSON.parse(await (await (await d.getFileHandle("manifest.json")).getFile()).text());
+    } catch {
+      return null;
+    }
+  };
+  let m = await read(dir);
+  if (!m) {
+    try {
+      const sub = await dir.getDirectoryHandle("extension");
+      if (m = await read(sub)) dir = sub;
+    } catch {
+    }
+  }
+  if (m?.short_name !== "Kotoba") throw new Error("Esa carpeta no es la de Kotoba. Elige la carpeta que cargaste en la p\xE1gina de extensiones (la que tiene manifest.json).");
+  return dir;
+}
+async function pickFolder() {
+  const dir = await kotobaFolder(await showDirectoryPicker({ id: "kotoba", mode: "readwrite" }));
+  await kv("dir", dir);
+  return dir;
+}
+async function canWrite(dir, ask) {
+  const o = { mode: "readwrite" };
+  return await dir.queryPermission(o) === "granted" || ask && await dir.requestPermission(o) === "granted";
+}
+async function apply(dir, step = () => {
+}) {
+  step("Descargando la versi\xF3n nueva desde GitHub\u2026");
+  const r = await fetch(ZIP, { cache: "no-store" });
+  if (!r.ok) throw new Error(`No se pudo descargar la actualizaci\xF3n (error ${r.status}).`);
+  const all2 = unzipSync(new Uint8Array(await r.arrayBuffer()), { filter: (f) => /^[^/]+\/extension\/.+[^/]$/.test(f.name) });
+  const files = Object.entries(all2).map(([n, d]) => [n.replace(/^[^/]+\/extension\//, ""), d]);
+  const man = files.find(([n]) => n === "manifest.json");
+  if (!man || JSON.parse(new TextDecoder().decode(man[1])).short_name !== "Kotoba" || files.length < 20) throw new Error("El paquete descargado no parece v\xE1lido; no se cambi\xF3 nada.");
+  dir = await kotobaFolder(dir);
+  let k = 0;
+  for (const [path, data] of files) {
+    const parts = path.split("/"), name = parts.pop();
+    let d = dir;
+    for (const p2 of parts) d = await d.getDirectoryHandle(p2, { create: true });
+    const w = await (await d.getFileHandle(name, { create: true })).createWritable();
+    await w.write(data);
+    await w.close();
+    if (++k % 10 === 0) step(`Instalando: ${k} de ${files.length} archivos\u2026`);
+  }
+  step("Listo. Reiniciando Kotoba\u2026");
+}
+
 // src/lib/grammar.js
-var RAW = `
+var RAW2 = `
 desu|5|\uFF5E\u3067\u3059|es / soy / son (cort\xE9s)|C\xF3pula cort\xE9s. Va despu\xE9s de un sustantivo o adjetivo.|#\u540D\u8A5E \u3067\u3059;#\u5F62\u5BB9\u8A5E \u3067\u3059|\u79C1\u306F\u5B66\u751F\u3067\u3059\u3002|Soy estudiante.
 da|5|\uFF5E\u3060|es / soy / son (informal)|C\xF3pula informal. En femenino o lenguaje suave a menudo se omite.|#\u540D\u8A5E \u3060&=\u3060 $;#\u540D\u8A5E \u3060&=\u3060 #\u52A9\u8A5E|\u3053\u308C\u306F\u5922\u3060\u3002|Esto es un sue\xF1o.
 masu|5|\uFF5E\u307E\u3059|presente o futuro cort\xE9s|Se une a la ra\xEDz del verbo para hablar con cortes\xEDa.|#\u52D5\u8A5E =\u307E\u3059|\u6BCE\u65E5\u672C\u3092\u8AAD\u307F\u307E\u3059\u3002|Leo libros todos los d\xEDas.
@@ -300,7 +861,7 @@ kiwamarinai|1|\uFF5E\u6975\u307E\u308A\u306A\u3044|extremadamente\u2026|Grado m\
 tokoro-de|1|\uFF5E\u305F\u3068\u3053\u308D\u3067|aunque\u2026, no sirve|Hacerlo no cambiar\xEDa el resultado.|=\u305F|=\u3060 \u3068\u3053\u308D \u3067|\u3068\u3053\u308D\u3067|\u4ECA\u66F4\u8B1D\u3063\u305F\u3068\u3053\u308D\u3067\u9045\u3044\u3002|Aunque te disculpes ahora, es tarde.
 de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3067 =\u3042\u308C|\u8AB0\u3067\u3042\u308C\u3001\u8A31\u3055\u306A\u3044\u3002|Sea quien sea, no lo perdonar\xE9.
 `;
-var GRAMMAR = RAW.trim().split("\n").map((line) => {
+var GRAMMAR = RAW2.trim().split("\n").map((line) => {
   const f = line.split("|");
   const [id, level, form, meaning2, note] = f;
   const es = f.pop(), ja = f.pop();
@@ -308,7 +869,7 @@ var GRAMMAR = RAW.trim().split("\n").map((line) => {
   return { id, level: +level, form, meaning: meaning2, note, ja, es, alts: splitAlts(pat) };
 });
 function splitAlts(p2) {
-  return p2.split(/;(?![^/]*\/(?:;|$))/).map((a) => a.startsWith("/") ? new RegExp(a.slice(1, -1)) : a.trim().split(" ").map((el) => el.split("|").map((x) => x.split("&"))));
+  return p2.split(/;(?![^/]*\/(?:;|$))/).map((a) => a.startsWith("/") ? new RegExp(a.slice(1, -1)) : a.trim().split(" ").map((el) => el.split("|").map((x2) => x2.split("&"))));
 }
 
 // src/lib/conj.js
@@ -316,12 +877,12 @@ var ROW = { \u3046: "\u308F\u3044\u3046\u3048\u304A", \u304F: "\u304B\u304D\u304
 var TE = { \u3046: "\u3063\u3066", \u3064: "\u3063\u3066", \u308B: "\u3063\u3066", \u304F: "\u3044\u3066", \u3050: "\u3044\u3067", \u3059: "\u3057\u3066", \u306C: "\u3093\u3067", \u3076: "\u3093\u3067", \u3080: "\u3093\u3067" };
 function conjugate(w, cls) {
   if (/^adj-i/.test(cls)) {
-    const s = cls === "adj-ix" || w === "\u3044\u3044" ? w.replace(/(いい|良い|よい)$/, (x) => x === "\u826F\u3044" ? "\u826F" : "\u3088") : w.slice(0, -1);
+    const s = cls === "adj-ix" || w === "\u3044\u3044" ? w.replace(/(いい|良い|よい)$/, (x2) => x2 === "\u826F\u3044" ? "\u826F" : "\u3088") : w.slice(0, -1);
     return [["Presente o futuro", w], ["Pasado", s + "\u304B\u3063\u305F"], ["Negativo", s + "\u304F\u306A\u3044"], ["Pasado negativo", s + "\u304F\u306A\u304B\u3063\u305F"], ["Presente cort\xE9s", w + "\u3067\u3059"], ["Pasado cort\xE9s", s + "\u304B\u3063\u305F\u3067\u3059"], ["Conexi\xF3n (y\u2026)", s + "\u304F\u3066"], ["Condicional (si\u2026)", s + "\u3051\u308C\u3070"], ["Adverbio (-mente)", s + "\u304F"]];
   }
-  let a, i, e, o, te, pot, pas, cau, imp, vol, r = w.slice(0, -1);
+  let a, i2, e, o, te, pot, pas, cau, imp, vol, r = w.slice(0, -1);
   if (cls === "v1" || cls === "v1-s") {
-    a = i = r;
+    a = i2 = r;
     e = r + "\u308C";
     te = r + "\u3066";
     pot = pas = r + "\u3089\u308C\u308B";
@@ -331,9 +892,9 @@ function conjugate(w, cls) {
   } else if (cls === "vk") {
     const k = w.endsWith("\u6765\u308B"), p2 = w.slice(0, -2);
     r = k ? p2 + "\u6765" : null;
-    const f = (x) => k ? p2 + "\u6765" : p2 + x;
+    const f = (x2) => k ? p2 + "\u6765" : p2 + x2;
     a = f("\u3053");
-    i = f("\u304D");
+    i2 = f("\u304D");
     e = f("\u304F") + "\u308C";
     te = f("\u304D") + "\u3066";
     pot = pas = f("\u3053") + "\u3089\u308C\u308B";
@@ -343,7 +904,7 @@ function conjugate(w, cls) {
   } else if (/^vs/.test(cls)) {
     const p2 = w.endsWith("\u3059\u308B") ? w.slice(0, -2) : w;
     w = p2 + "\u3059\u308B";
-    a = i = p2 + "\u3057";
+    a = i2 = p2 + "\u3057";
     e = p2 + "\u3059\u308C";
     te = p2 + "\u3057\u3066";
     pot = p2 + "\u3067\u304D\u308B";
@@ -355,13 +916,13 @@ function conjugate(w, cls) {
     const u = w.at(-1), R2 = ROW[u];
     if (!R2) return null;
     a = r + R2[0];
-    i = r + (cls === "v5aru" ? "\u3044" : R2[1]);
+    i2 = r + (cls === "v5aru" ? "\u3044" : R2[1]);
     e = r + R2[3];
     te = r + (cls === "v5k-s" ? "\u3063\u3066" : cls === "v5u-s" ? "\u3046\u3066" : TE[u]);
     pot = e + "\u308B";
     pas = a + "\u308C\u308B";
     cau = a + "\u305B\u308B";
-    imp = cls === "v5aru" ? i : e;
+    imp = cls === "v5aru" ? i2 : e;
     vol = r + R2[4] + "\u3046";
   } else return null;
   const neg = cls === "v5r-i" ? r.slice(0, -1) + "\u306A\u3044" : a + "\u306A\u3044", ta = te.replace(/て$/, "\u305F").replace(/で$/, "\u3060");
@@ -370,13 +931,13 @@ function conjugate(w, cls) {
     ["Pasado", ta],
     ["Negativo", neg],
     ["Pasado negativo", neg.slice(0, -1) + "\u304B\u3063\u305F"],
-    ["Presente o futuro cort\xE9s", i + "\u307E\u3059"],
-    ["Pasado cort\xE9s", i + "\u307E\u3057\u305F"],
-    ["Negativo cort\xE9s", i + "\u307E\u305B\u3093"],
-    ["Pasado negativo cort\xE9s", i + "\u307E\u305B\u3093\u3067\u3057\u305F"],
+    ["Presente o futuro cort\xE9s", i2 + "\u307E\u3059"],
+    ["Pasado cort\xE9s", i2 + "\u307E\u3057\u305F"],
+    ["Negativo cort\xE9s", i2 + "\u307E\u305B\u3093"],
+    ["Pasado negativo cort\xE9s", i2 + "\u307E\u305B\u3093\u3067\u3057\u305F"],
     ["Conexi\xF3n -te (y\u2026)", te],
     ["En curso (estar \u2026-ando)", te + "\u3044\u308B"],
-    ["Deseo (querer\u2026)", i + "\u305F\u3044"],
+    ["Deseo (querer\u2026)", i2 + "\u305F\u3044"],
     ["Propuesta (hagamos\u2026)", vol],
     ["Imperativo (\xA1haz\u2026!)", imp],
     ["Poder hacer", pot],
@@ -393,7 +954,7 @@ function tenses(words2) {
   const out2 = [];
   words2.forEach((w, k) => {
     if (w.punct || !(/^(verbo|adjetivo -i|cópula)/.test(w.pos) || w.parts?.length)) return;
-    const c = w.conj.join("|"), neg = /negativo/.test(c), p2 = w.parts || [], last = p2.filter((x) => x.note !== "cort\xE9s").at(-1);
+    const c = w.conj.join("|"), neg = /negativo/.test(c), p2 = w.parts || [], last = p2.filter((x2) => x2.note !== "cort\xE9s").at(-1);
     const past = /pasado/.test(c) || /^(だった|でした)$/.test(w.s) || /^(verbo|adjetivo)/.test(w.pos) && last?.note === "pasado";
     const cont = /en curso/.test(c), n = neg ? " negativo" : "";
     let label, why;
@@ -493,9 +1054,9 @@ var LINK = {
 };
 function role(words2, k) {
   const w = words2[k];
-  let i = k - 1;
-  while (i >= 0 && words2[i].punct) i--;
-  const prev = i >= 0 ? q(words2[i].s) : "lo anterior";
+  let i2 = k - 1;
+  while (i2 >= 0 && words2[i2].punct) i2--;
+  const prev = i2 >= 0 ? q(words2[i2].s) : "lo anterior";
   if (w.pos === "conjunci\xF3n") return { type: "conector", text: LINK[w.s] || "Conector: enlaza esta frase con la anterior." };
   if (w.particle) {
     if (w.d1 === "\u63A5\u7D9A\u52A9\u8A5E" && LINK[w.s]) return { type: "conector", text: LINK[w.s] };
@@ -522,7 +1083,7 @@ async function call(op, m = {}) {
   if (r.err) throw new Error(r.err);
   return r.ok;
 }
-var DEFAULTS = { on: true, mode: "replace", showEs: true, furigana: true, romaji: false, colors: true, size: 100, sizeEs: 100, pos: 8, bg: 45, autoSigns: false, posTop: 78, theme: "dark", liveSigns: true, autoListen: true, bgRate: "1", jimakuKey: "", hoverPause: true, model: "onnx-community/whisper-small" };
+var DEFAULTS = { enabled: true, autoUpdate: true, on: true, mode: "replace", showEs: true, furigana: true, romaji: false, colors: true, size: 100, sizeEs: 100, pos: 8, bg: 45, autoSigns: false, posTop: 78, theme: "dark", liveSigns: true, autoListen: true, bgRate: "1", jimakuKey: "", hoverPause: true, model: "onnx-community/whisper-small" };
 var getSettings = async () => ({ ...DEFAULTS, ...(await chrome.storage.local.get("settings")).settings });
 var setSettings = async (p2) => {
   const s = { ...await getSettings(), ...p2 };
@@ -564,9 +1125,9 @@ function breakdown(a) {
       ${t ? h`<p class="tense"><b>${t.label}.</b> ${t.why}</p>` : ""}</div>
       <div class="side"><button class="ico" data-say="${w.s}" aria-label="Escuchar ${w.s}">🔊</button>${lvBadge(w.lv)}${starBtn("words", w.k, w.fav)}</div></li>`;
   })}</ul>
-    ${a.grammar.length ? h`<h3>Gramática que aparece aquí</h3><ul>${a.grammar.filter((x) => G.has(x.id)).map((x) => {
-    const g = G.get(x.id);
-    return h`<li><span class="w" lang="ja">${g.form}</span><div><p>${g.meaning}</p><small>${g.note}</small><small class="conj"><span lang="ja">${g.ja}</span> ${g.es}</small></div><div class="side"><button class="ico" data-say="${g.ja}" aria-label="Escuchar el ejemplo">🔊</button>${lvBadge(g.level)}${starBtn("grammar", g.id, x.fav)}</div></li>`;
+    ${a.grammar.length ? h`<h3>Gramática que aparece aquí</h3><ul>${a.grammar.filter((x2) => G.has(x2.id)).map((x2) => {
+    const g = G.get(x2.id);
+    return h`<li><span class="w" lang="ja">${g.form}</span><div><p>${g.meaning}</p><small>${g.note}</small><small class="conj"><span lang="ja">${g.ja}</span> ${g.es}</small></div><div class="side"><button class="ico" data-say="${g.ja}" aria-label="Escuchar el ejemplo">🔊</button>${lvBadge(g.level)}${starBtn("grammar", g.id, x2.fav)}</div></li>`;
   })}</ul>` : ""}
     ${a.kanji?.length ? h`<h3>Kanji</h3><ul>${a.kanji.map((k) => h`<li><span class="w" lang="ja">${k.c}</span><div><p>${meaning(k)}</p><small lang="ja">${[k.on && `on: ${k.on}`, k.kun && `kun: ${k.kun}`].filter(Boolean).join(" \xB7 ")}</small></div>${lvBadge(k.lv)}</li>`)}</ul>` : ""}
   </div>`;
@@ -578,7 +1139,7 @@ function wordCard(e) {
     <p class="bd-es">${meaning(e)}</p>${e.auto ? h`<p class="bd-ro">Significado traducido automáticamente del inglés.</p>` : ""}
     <p style="display:flex;gap:10px;align-items:center;margin:12px 0">${lvBadge(e.lv)}<span>${freqBand(e.rank)}${e.rank ? ` (puesto ${e.rank})` : ""}</span></p>
     <h3>Sonido de cada carácter</h3><div class="chars">${[...e.w].map((c) => {
-    const k = e.kanji.find((x) => x.c === c), rd = k ? (k.kun || k.on).split("\u3001")[0].replace(/\..*|-/g, "") : c;
+    const k = e.kanji.find((x2) => x2.c === c), rd = k ? (k.kun || k.on).split("\u3001")[0].replace(/\..*|-/g, "") : c;
     return h`<button class="ch" data-say="${rd}" aria-label="Escuchar ${c}"><b lang="ja">${c}</b><small>${k ? rd : romaji(c)}</small></button>`;
   })}</div>
     ${e.kanji.length ? h`<h3>Kanji que la forman</h3><ul>${e.kanji.map((k) => h`<li><button class="w" lang="ja" data-say="${(k.kun || k.on).split("\u3001")[0].replace(/\..*|-/g, "")}" title="Escuchar">${k.c}</button><div><p>${meaning(k)}</p><small lang="ja">${[k.on, k.kun].filter(Boolean).join(" \xB7 ")}</small></div>${lvBadge(k.lv)}</li>`)}</ul>` : ""}
@@ -593,7 +1154,7 @@ async function speak(t) {
   const u = new SpeechSynthesisUtterance(t);
   u.lang = "ja-JP";
   u.rate = 0.85;
-  const v = speechSynthesis.getVoices().find((x) => x.lang.startsWith("ja"));
+  const v = speechSynthesis.getVoices().find((x2) => x2.lang.startsWith("ja"));
   if (v) u.voice = v;
   speechSynthesis.speak(u);
 }
@@ -623,6 +1184,9 @@ var GROUPS = [
   ["Carteles", [
     ["liveSigns", "Traducir carteles en vivo", void 0, "Lee la imagen cada uno o dos segundos mientras se reproduce. Desact\xEDvalo si el video va lento."],
     ["autoSigns", "Leer carteles al pausar"]
+  ]],
+  ["Actualizaciones", [
+    ["autoUpdate", "Actualizar autom\xE1ticamente desde GitHub", void 0, "Solo si ya elegiste la carpeta de Kotoba con permiso permanente. Se actualiza cuando no est\xE1s escuchando nada."]
   ]],
   ["Jimaku", [
     ["jimakuKey", "Clave de Jimaku", "text", "Opcional. Crea una cuenta gratis en jimaku.cc y copia tu clave de API: los cap\xEDtulos de anime traen el japon\xE9s completo desde el inicio, tambi\xE9n en Crunchyroll."]
@@ -708,7 +1272,7 @@ var freqOf = (r) => !r || r > 6e3 ? "rar" : r <= 1500 ? "com" : "mid";
 var wordOk = (w) => (!F.sc || (w.sc || scriptOf(w.w)) === F.sc) && (!F.lv || String(w.lv || 0) === F.lv) && (!F.freq || freqOf(w.rank) === F.freq);
 var has = (...a) => {
   const q2 = (F.q || "").toLowerCase().trim();
-  return !q2 || a.some((x) => x && (x.toLowerCase().includes(q2) || toHira(x).includes(toHira(q2))));
+  return !q2 || a.some((x2) => x2 && (x2.toLowerCase().includes(q2) || toHira(x2).includes(toHira(q2))));
 };
 var SORT = { recent: (a, b) => b.last - a.last, common: (a, b) => (a.rank || 1e6) - (b.rank || 1e6), rare: (a, b) => (b.rank || 1e6) - (a.rank || 1e6), times: (a, b) => b.n - a.n, az: (a, b) => romaji(a.r).localeCompare(romaji(b.r)), kana: (a, b) => coll.compare(toHira(a.r), toHira(b.r)), easy: (a, b) => (b.lv || 0) - (a.lv || 0) || (a.rank || 1e6) - (b.rank || 1e6), hard: (a, b) => (a.lv || 9) - (b.lv || 9) || (a.rank || 1e6) - (b.rank || 1e6) };
 function words(list2) {
@@ -751,7 +1315,7 @@ var views = {
       const of = vs.filter((v) => v.kind === kind);
       if (!of.length) continue;
       const by = Map.groupBy(of, (v) => kind === "anime" ? `${v.series || "Anime"}${v.season != null ? `, Temporada ${v.season}` : ""}` : (kind === "song" ? v.artist : v.channel) || v.site);
-      groups.push(h`<h2>${KINDS[kind]} <small>${of.length}</small></h2>${F.group === "no" ? vList(of) : [...by].map(([n, a]) => h`<h3>${n}</h3>${vList(kind === "anime" ? a.sort((x, y) => x.episode - y.episode) : a)}`)}`);
+      groups.push(h`<h2>${KINDS[kind]} <small>${of.length}</small></h2>${F.group === "no" ? vList(of) : [...by].map(([n, a]) => h`<h3>${n}</h3>${vList(kind === "anime" ? a.sort((x2, y) => x2.episode - y.episode) : a)}`)}`);
     }
     return h`<h1>Historial</h1><p class="sub">Lo que has visto y escuchado. Entra para repasar sus frases y palabras.</p>
       <div class="bar"><input type="search" data-f="q" value="${F.q || ""}" placeholder="Buscar anime, canal, artista o título" aria-label="Buscar"><div class="chips">${Object.entries({ "": "Todo", ...KINDS }).map(([v, t]) => h`<button class="chip" data-chip="hk" data-v="${v}" aria-pressed="${k === v}">${t}</button>`)}</div><span class="sp"></span>
@@ -776,27 +1340,28 @@ var views = {
     return h`<h1>Diccionario</h1><p class="sub">Todo lo aprendido hasta ahora, reunido en un solo lugar.</p>${tabs}${body}`;
   },
   favoritos() {
-    const w = W.filter((x) => x.fav), l = L.filter((x) => x.fav), g = GR.filter((x) => x.fav);
+    const w = W.filter((x2) => x2.fav), l = L.filter((x2) => x2.fav), g = GR.filter((x2) => x2.fav);
     return h`<h1>Favoritos</h1><p class="sub">Lo que marcaste con la estrella.</p>${w.length + l.length + g.length ? "" : h`<div class="empty"><p>Aún no tienes favoritos. Toca ☆ junto a una palabra, frase o forma gramatical.</p></div>`}
-      ${w.length ? h`<h2>Palabras <small>${w.length}</small></h2>${list(w, wRow, "")}` : ""}${l.length ? h`<h2>Frases <small>${l.length}</small></h2>${list(l, (x) => lRow(x, true), "")}` : ""}${g.length ? h`<h2>Gramática <small>${g.length}</small></h2><ul class="rows">${g.map((x) => gRow(G.get(x.id), x))}</ul>` : ""}`;
+      ${w.length ? h`<h2>Palabras <small>${w.length}</small></h2>${list(w, wRow, "")}` : ""}${l.length ? h`<h2>Frases <small>${l.length}</small></h2>${list(l, (x2) => lRow(x2, true), "")}` : ""}${g.length ? h`<h2>Gramática <small>${g.length}</small></h2><ul class="rows">${g.map((x2) => gRow(G.get(x2.id), x2))}</ul>` : ""}`;
   },
   ayuda() {
     setTimeout(() => {
       settingsPanel($("#set"));
       $("#keys").innerHTML = shortcutsHelp();
+      updView();
     });
-    return raw(`<h1>Ayuda y ajustes</h1>${help}<h2>Ajustes de los subt\xEDtulos</h2><div id="set" class="empty"></div>`);
+    return raw(`<h1>Ayuda y ajustes</h1><h2 id="act">Actualizaciones</h2><div id="upd" class="empty"></div>${help}<h2>Ajustes de los subt\xEDtulos</h2><div id="set" class="empty"></div>`);
   },
   ver(id) {
     const v = vOf(id);
     if (!v) return h`<div class="empty"><p>Este contenido ya no está en el historial.</p><a href="#historial">Volver al historial</a></div>`;
     F.vid = "";
     const tab = ctx.vt || "res", ls = L.filter((l) => l.vid === id), ws = W.filter((w) => w.vids?.[id]), gs = GR.filter((g) => g.vids?.[id]);
-    const sib = v.kind === "anime" ? V.filter((x) => x.kind === "anime" && x.series === v.series).sort((a, b) => a.season - b.season || a.episode - b.episode) : [], i = sib.indexOf(v);
-    const st = (x) => h`<a href="${href(x)}">${x === sib[i - 1] ? "\u25C0 " : ""}Capítulo ${x.episode}${x.title ? ` ${x.title}` : ""}${x === sib[i + 1] ? " \u25B6" : ""}</a>`;
+    const sib = v.kind === "anime" ? V.filter((x2) => x2.kind === "anime" && x2.series === v.series).sort((a, b) => a.season - b.season || a.episode - b.episode) : [], i2 = sib.indexOf(v);
+    const st = (x2) => h`<a href="${href(x2)}">${x2 === sib[i2 - 1] ? "\u25C0 " : ""}Capítulo ${x2.episode}${x2.title ? ` ${x2.title}` : ""}${x2 === sib[i2 + 1] ? " \u25B6" : ""}</a>`;
     return h`<div class="head">${thumb(v)}<div><h1>${videoLabel(v)}</h1><p class="sub">${KINDS[v.kind]} en ${v.site}, visto el ${day(v.seen)}</p>
       <div class="bar"><a class="btn main" style="text-decoration:none" href="${/^https?:/.test(v.url) ? v.url : "#"}" target="_blank" rel="noreferrer">Volver a ver</a><button class="btn" data-review>Repasar todo</button><button class="btn" data-srt="${id}">Descargar subtítulos (.srt)</button><button class="btn" data-edit="${id}">Editar datos</button><button class="btn" data-del="${id}">Eliminar</button></div>
-      ${sib.length > 1 ? h`<div class="station">${sib[i - 1] ? st(sib[i - 1]) : h`<span></span>`}${sib[i + 1] ? st(sib[i + 1]) : h`<span></span>`}</div>` : ""}</div></div>
+      ${sib.length > 1 ? h`<div class="station">${sib[i2 - 1] ? st(sib[i2 - 1]) : h`<span></span>`}${sib[i2 + 1] ? st(sib[i2 + 1]) : h`<span></span>`}</div>` : ""}</div></div>
       <div class="tabs" role="tablist">${[["res", "Resumen"], ["frases", `Frases (${ls.length})`], ["palabras", `Palabras (${ws.length})`], ["gram", `Gram\xE1tica (${gs.length})`]].map(([k, n]) => h`<button role="tab" data-vt="${k}" aria-selected="${tab === k}">${n}</button>`)}</div>
       ${tab === "res" ? ls.length ? h`<p class="sub">${count(ls.length, "frase", "frases")} · ${count(ws.length, "palabra distinta", "palabras distintas")} · ${count(ws.filter((w) => Object.keys(w.vids).length === 1).length, "nueva", "nuevas")} en este contenido</p>
         <h2>Palabras que más se dicen</h2><ul class="rows">${ws.sort((a, b) => b.vids[id] - a.vids[id] || (a.rank || 1e6) - (b.rank || 1e6)).slice(0, 25).map((w) => wRow({ ...w, n: w.vids[id] }))}</ul>
@@ -809,8 +1374,8 @@ var views = {
       return "";
     }
     if (R2.i >= R2.items.length) return h`<div class="rev"><h1>Repaso terminado</h1><p class="sub">${R2.ok} de ${R2.items.length} las recordaste.</p>${R2.bad.length ? h`<button class="btn main" data-rev="again">Repetir las ${R2.bad.length} que faltan</button> ` : ""}<button class="btn" data-rev="exit">Volver</button></div>`;
-    const x = R2.items[R2.i];
-    return h`<div class="rev"><p class="sub">${R2.i + 1} de ${R2.items.length}</p><div class="cardf"><p class="q" lang="ja">${x.ja || x.w}</p>${R2.open ? h`<div id="ans">Cargando…</div>` : ""}</div>${R2.open ? h`<button class="btn" data-rev="no">No la recordé</button> <button class="btn main" data-rev="yes">La recordé</button>` : h`<button class="btn" data-say="${x.ja || x.w}">🔊 Escuchar</button> <button class="btn main" data-rev="open">Ver respuesta</button>`}</div>`;
+    const x2 = R2.items[R2.i];
+    return h`<div class="rev"><p class="sub">${R2.i + 1} de ${R2.items.length}</p><div class="cardf"><p class="q" lang="ja">${x2.ja || x2.w}</p>${R2.open ? h`<div id="ans">Cargando…</div>` : ""}</div>${R2.open ? h`<button class="btn" data-rev="no">No la recordé</button> <button class="btn main" data-rev="yes">La recordé</button>` : h`<button class="btn" data-say="${x2.ja || x2.w}">🔊 Escuchar</button> <button class="btn main" data-rev="open">Ver respuesta</button>`}</div>`;
   }
 };
 var welcome = `<div class="empty"><h2>Todav\xEDa no hay nada aqu\xED</h2><p>Abre un anime, un video o una canci\xF3n en japon\xE9s. Kotoba mostrar\xE1 el texto con su traducci\xF3n y guardar\xE1 cada frase en esta p\xE1gina.</p><p><a href="#ayuda">Ver c\xF3mo funciona</a></p></div>`;
@@ -840,24 +1405,24 @@ async function wordDlg(k) {
   try {
     const e = await call("word", { k }), sv = W.find((w) => w.k === e.k), ls = L.filter((l) => l.words.includes(e.k));
     openDlg("Palabra", h`${wordCard(e)}${ls.length ? h`<h3>Dónde apareció</h3><ul class="rows">${ls.slice(0, 40).map((l) => lRow(l, true))}</ul>` : ""}`, h`${say(e.w)}${starB("words", e.k, sv?.fav)}`);
-  } catch (x) {
-    openDlg("Palabra", h`<p class="warn">${x.message}</p>`);
+  } catch (x2) {
+    openDlg("Palabra", h`<p class="warn">${x2.message}</p>`);
   }
 }
 async function lineDlg(id) {
-  const l = L.find((x) => x.id === id), v = vOf(l.vid);
+  const l = L.find((x2) => x2.id === id), v = vOf(l.vid);
   openDlg("Frase", "Analizando\u2026");
   try {
     const a = await call("analyze", { text: l.ja, full: true });
     if (l.es) a.es = l.es;
     openDlg("Frase", h`${breakdown(a)}${v ? h`<h3>Origen</h3><p>${videoLabel(v)} <button class="time" data-go="${id}">${clock(l.t)}</button></p>` : ""}`, h`${say(l.ja)}${starB("lines", id, l.fav)}`);
-  } catch (x) {
-    openDlg("Frase", h`<p class="warn">${x.message}</p>`);
+  } catch (x2) {
+    openDlg("Frase", h`<p class="warn">${x2.message}</p>`);
   }
 }
 function gramDlg(id) {
   const g = G.get(id), ls = L.filter((l) => l.grammar?.includes(id));
-  openDlg("Gram\xE1tica", h`<div class="bd"><p class="bd-ja" lang="ja">${g.form}</p><p class="bd-es">${g.meaning}</p><p>${g.note}</p><h3>Ejemplo</h3><p class="j" lang="ja">${g.ja}</p><p>${g.es}</p></div>${ls.length ? h`<h2>En tu contenido</h2><ul class="rows">${ls.slice(0, 40).map((l) => lRow(l, true))}</ul>` : ""}`, h`${say(g.ja)}${starB("grammar", id, GR.find((x) => x.id === id)?.fav)}`);
+  openDlg("Gram\xE1tica", h`<div class="bd"><p class="bd-ja" lang="ja">${g.form}</p><p class="bd-es">${g.meaning}</p><p>${g.note}</p><h3>Ejemplo</h3><p class="j" lang="ja">${g.ja}</p><p>${g.es}</p></div>${ls.length ? h`<h2>En tu contenido</h2><ul class="rows">${ls.slice(0, 40).map((l) => lRow(l, true))}</ul>` : ""}`, h`${say(g.ja)}${starB("grammar", id, GR.find((x2) => x2.id === id)?.fav)}`);
 }
 function editDlg(id) {
   const v = vOf(id), f = (n, t, ty = "text") => h`<label>${t}<input name="${n}" type="${ty}" value="${v[n] ?? ""}"></label>`;
@@ -873,7 +1438,7 @@ function editDlg(id) {
   };
 }
 async function go(id) {
-  const l = L.find((x) => x.id === id), v = vOf(l?.vid);
+  const l = L.find((x2) => x2.id === id), v = vOf(l?.vid);
   if (!v || !/^https?:/.test(v.url)) return;
   await chrome.storage.local.set({ seek: { id: v.id, t: l.t, at: Date.now() } });
   chrome.tabs.create({ url: v.url });
@@ -885,15 +1450,50 @@ async function review(items) {
   location.hash === "#repaso" ? render() : location.hash = "#repaso";
 }
 async function answer() {
-  const R2 = ctx.rev, x = R2.items[R2.i];
+  const R2 = ctx.rev, x2 = R2.items[R2.i];
   try {
-    const b = x.ja ? await call("analyze", { text: x.ja, full: true }).then((a) => {
-      if (x.es) a.es = x.es;
+    const b = x2.ja ? await call("analyze", { text: x2.ja, full: true }).then((a) => {
+      if (x2.es) a.es = x2.es;
       return breakdown(a);
-    }) : wordCard(await call("word", { k: x.k }));
-    if ($("#ans") && R2.items[R2.i] === x) $("#ans").innerHTML = b;
+    }) : wordCard(await call("word", { k: x2.k }));
+    if ($("#ans") && R2.items[R2.i] === x2) $("#ans").innerHTML = b;
   } catch (e) {
     if ($("#ans")) $("#ans").textContent = e.message;
+  }
+}
+async function updView(msg) {
+  const box = $("#upd");
+  if (!box) return;
+  const mine = chrome.runtime.getManifest().version, { upd } = await chrome.storage.local.get("upd"), dir = await savedFolder();
+  const fresh = upd?.latest && cmp(upd.latest, mine) > 0;
+  box.innerHTML = h`<p>Versión instalada: <b>${mine}</b>${upd?.latest ? h` · en GitHub: <b>${upd.latest}</b>` : ""}${fresh ? h` · <b style="color:var(--signal)">hay una versión nueva</b>` : upd?.latest ? " \xB7 est\xE1s al d\xEDa" : ""}</p>
+    <p class="sub">${dir ? `Carpeta de Kotoba: \xAB${dir.name}\xBB.` : "La primera vez que actualices te pedir\xE9 elegir la carpeta de Kotoba (la que cargaste en la p\xE1gina de extensiones). Si te ofrece \xABPermitir en cada visita\xBB, el\xEDgelo para que las actualizaciones autom\xE1ticas funcionen."}</p>
+    <div class="bar"><button class="btn main" data-upd="go" ${raw(fresh ? "" : "disabled")}>Actualizar ahora</button><button class="btn" data-upd="check">Buscar actualización</button>${dir ? h`<button class="btn" data-upd="pick">Cambiar carpeta</button>` : ""}<a class="btn" style="text-decoration:none" target="_blank" rel="noreferrer" href="https://github.com/${REPO}">Ver en GitHub</a></div>
+    <p id="updst" role="status">${msg || ""}</p>`;
+}
+async function updAct(a) {
+  const st = (m) => {
+    const p2 = $("#updst");
+    if (p2) p2.textContent = m;
+  };
+  try {
+    if (a === "check") {
+      st("Buscando\u2026");
+      const v = await latest();
+      await chrome.storage.local.set({ upd: { latest: v, at: Date.now() } });
+      return updView(cmp(v, chrome.runtime.getManifest().version) > 0 ? `La versi\xF3n ${v} est\xE1 disponible.` : "Ya tienes la \xFAltima versi\xF3n.");
+    }
+    if (a === "pick") {
+      await pickFolder();
+      return updView("Carpeta guardada.");
+    }
+    let dir = await savedFolder();
+    if (!dir) dir = await pickFolder();
+    if (!await canWrite(dir, true)) throw new Error("Sin permiso para escribir en la carpeta de Kotoba. Vuelve a intentarlo y acepta el permiso.");
+    await apply(dir, st);
+    setTimeout(() => chrome.runtime.reload(), 500);
+  } catch (e) {
+    st(e.name === "AbortError" ? "Cancelado: no se eligi\xF3 ninguna carpeta." : e.message);
   }
 }
 async function srtDlg(id) {
@@ -926,8 +1526,8 @@ async function srtDlg(id) {
       if (!id2) throw new Error(`No encontr\xE9 \xAB${v.series}\xBB en Jimaku. Cr\xE9alo o s\xFAbelo desde jimaku.cc.`);
       await call("jimakuUpload", { key, id: id2, name: fname, text: toSrt(ls, false) });
       st.textContent = `Listo: \xAB${fname}\xBB qued\xF3 publicado en Jimaku.`;
-    } catch (x) {
-      st.textContent = x.message === "manual" ? "Jimaku no acepta subidas desde la extensi\xF3n. Descarga \xABSolo japon\xE9s\xBB y s\xFAbelo con el bot\xF3n \xABAbrir en Jimaku\xBB." : x.message;
+    } catch (x2) {
+      st.textContent = x2.message === "manual" ? "Jimaku no acepta subidas desde la extensi\xF3n. Descarga \xABSolo japon\xE9s\xBB y s\xFAbelo con el bot\xF3n \xABAbrir en Jimaku\xBB." : x2.message;
     } finally {
       up.disabled = false;
     }
@@ -943,20 +1543,20 @@ async function srtDlg(id) {
 }
 async function notesOf(items) {
   const out2 = [];
-  for (const x of items) {
-    if (x.k) {
-      const l = L.find((y) => y.words.includes(x.k));
-      out2.push(noteFields({ ...x, ex: l && { ja: l.ja, es: l.es, src: vOf(l.vid) ? videoLabel(vOf(l.vid)) : "" } }));
+  for (const x2 of items) {
+    if (x2.k) {
+      const l = L.find((y) => y.words.includes(x2.k));
+      out2.push(noteFields({ ...x2, ex: l && { ja: l.ja, es: l.es, src: vOf(l.vid) ? videoLabel(vOf(l.vid)) : "" } }));
     } else {
-      const a = await call("analyze", { text: x.ja }).catch(() => null);
-      out2.push(noteFields({ ...x, reading: a?.words.map((w) => w.punct ? w.s : w.r || w.s).join(""), src: vOf(x.vid) ? videoLabel(vOf(x.vid)) : "", lv: x.lv < 6 ? x.lv : 0 }));
+      const a = await call("analyze", { text: x2.ja }).catch(() => null);
+      out2.push(noteFields({ ...x2, reading: a?.words.map((w) => w.punct ? w.s : w.r || w.s).join(""), src: vOf(x2.vid) ? videoLabel(vOf(x2.vid)) : "", lv: x2.lv < 6 ? x2.lv : 0 }));
     }
   }
   return out2;
 }
 function ankiDlg(items) {
   if (!items?.length) return;
-  const nw = items.filter((x) => x.k).length;
+  const nw = items.filter((x2) => x2.k).length;
   openDlg("Crear cartas de Anki", h`<div class="bd"><p>${count(items.length, "carta", "cartas")}: ${count(nw, "palabra", "palabras")} y ${count(items.length - nw, "frase", "frases")}. Cada carta trae lectura, significado, un ejemplo de tus videos y el sonido.</p>
     <form class="ed"><label>Mazo<input name="deck" value="${localStorage.deck || "Kotoba"}"></label>
     <button class="btn main" name="go" value="send">Enviar a Anki</button><small class="sub">Necesita Anki abierto con el complemento AnkiConnect (código 2055492159). La primera vez Anki pedirá permiso.</small>
@@ -979,13 +1579,13 @@ function ankiDlg(items) {
         a.click();
         st.textContent = `Archivo listo con ${count(notes.length, "carta", "cartas")}.`;
       } else {
-        const r = await sendToAnki(notes, deck, (i, n) => {
-          st.textContent = `Enviando a Anki: ${i} de ${n}\u2026`;
+        const r = await sendToAnki(notes, deck, (i2, n) => {
+          st.textContent = `Enviando a Anki: ${i2} de ${n}\u2026`;
         });
         st.textContent = `Listo: ${count(r.added, "carta nueva", "cartas nuevas")} en el mazo \xAB${deck}\xBB${r.dup ? `; ${count(r.dup, "ya estaba", "ya estaban")}` : ""}.`;
       }
-    } catch (x) {
-      st.textContent = x.message;
+    } catch (x2) {
+      st.textContent = x2.message;
     } finally {
       f.querySelectorAll("button").forEach((b) => {
         b.disabled = false;
@@ -1008,8 +1608,8 @@ function render(focus) {
       if (n.type === "search") n.setSelectionRange(at, at);
     }
   }
-  document.querySelectorAll(".th img").forEach((i) => {
-    i.onerror = () => i.remove();
+  document.querySelectorAll(".th img").forEach((i2) => {
+    i2.onerror = () => i2.remove();
   });
 }
 function drawSel() {
@@ -1036,6 +1636,7 @@ document.addEventListener("click", async (e) => {
   } else if (d.w || d.word) wordDlg(d.w || d.word);
   else if (d.l) lineDlg(d.l);
   else if (d.g) gramDlg(d.g);
+  else if (d.upd) updAct(d.upd);
   else if (d.srt) srtDlg(d.srt);
   else if (d.go) go(d.go);
   else if (d.say) speak(d.say);
@@ -1044,8 +1645,8 @@ document.addEventListener("click", async (e) => {
   else if (d.fav) {
     const on = await toggleFav(b);
     await refresh();
-    document.querySelectorAll("[data-fav]").forEach((x) => {
-      if (x.dataset.id === d.id && x.dataset.fav === d.fav) setStar(x, on);
+    document.querySelectorAll("[data-fav]").forEach((x2) => {
+      if (x2.dataset.id === d.id && x2.dataset.fav === d.fav) setStar(x2, on);
     });
     if (view === "favoritos" && !dlg.open) render();
   } else if (d.del) {
@@ -1062,7 +1663,7 @@ document.addEventListener("click", async (e) => {
     drawSel();
   } else if ("review" in d) {
     const id = decodeURIComponent(location.hash.split("/")[1]);
-    review(ctx.vt === "palabras" ? W.filter((w) => w.vids?.[id]) : L.filter((l) => l.vid === id).sort((a, b2) => a.t - b2.t));
+    review(ctx.vt === "palabras" ? W.filter((w) => w.vids?.[id]) : L.filter((l) => l.vid === id).sort((a, b3) => a.t - b3.t));
   } else if (d.ankiall) ankiDlg(ctx.listed[d.ankiall]);
   else if ("ankisel" in d) ankiDlg([...sel.values()].filter(Boolean));
   else if ("revsel" in d) review([...sel.values()].filter(Boolean));
@@ -1114,13 +1715,13 @@ main.addEventListener("input", (e) => {
       try {
         const r = await call("search", { q: q2 });
         if (ctx.dq !== q2 || !$("#dicr")) return;
-        ctx.dr = r.length ? h`<ul class="rows">${r.map((x) => {
-          const s = W.find((w) => w.k === x.k);
-          return h`<li><button class="open" data-w="${x.k}"><span class="j" lang="ja">${x.w}<small>${x.r[0]} · ${romaji(x.r[0])}</small></span><span>${meaning(x).split("; ").slice(0, 3).join("; ")}</span></button><span class="meta">${freqBand(x.rank)}</span>${lvBadge(x.lv)}${starB("words", x.k, s?.fav)}</li>`;
+        ctx.dr = r.length ? h`<ul class="rows">${r.map((x2) => {
+          const s = W.find((w) => w.k === x2.k);
+          return h`<li><button class="open" data-w="${x2.k}"><span class="j" lang="ja">${x2.w}<small>${x2.r[0]} · ${romaji(x2.r[0])}</small></span><span>${meaning(x2).split("; ").slice(0, 3).join("; ")}</span></button><span class="meta">${freqBand(x2.rank)}</span>${lvBadge(x2.lv)}${starB("words", x2.k, s?.fav)}</li>`;
         })}</ul>` : h`<p class="sub">Sin resultados para «${q2}».</p>`;
         $("#dicr").innerHTML = ctx.dr;
-      } catch (x) {
-        $("#dicr").textContent = x.message;
+      } catch (x2) {
+        $("#dicr").textContent = x2.message;
       }
     }, 250);
   }

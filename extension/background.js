@@ -1,3 +1,18 @@
+// src/lib/update.js
+var REPO = "minninaa/Kotoba-extension";
+var RAW = `https://raw.githubusercontent.com/${REPO}/main/extension/manifest.json`;
+var ZIP = `https://github.com/${REPO}/archive/refs/heads/main.zip`;
+var cmp = (a, b) => {
+  const x = a.split(".").map(Number), y = b.split(".").map(Number);
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0) ? -1 : 1;
+  return 0;
+};
+async function latest() {
+  const r = await fetch(RAW + "?t=" + Date.now(), { cache: "no-store" });
+  if (!r.ok) throw new Error(`GitHub respondi\xF3 con error ${r.status}.`);
+  return (await r.json()).version;
+}
+
 // src/background.js
 var making;
 async function engine() {
@@ -53,6 +68,7 @@ var ops = {
     }
     return true;
   },
+  checkUpdate: () => checkUpdate().then(() => true),
   library: (m) => chrome.tabs.create({ url: "library.html" + (m.hash || "") }).then(() => true)
 };
 chrome.runtime.onMessage.addListener((m, s, reply) => {
@@ -68,7 +84,36 @@ chrome.webRequest.onCompleted.addListener((d) => {
   if (d.tabId >= 0 && SUB.test(d.url) && !MEDIA.test(d.url)) chrome.tabs.sendMessage(d.tabId, { op: "subfile", url: d.url }).catch(() => {
   });
 }, { urls: ["<all_urls>"] });
+async function badge() {
+  const { settings: s = {}, upd } = await chrome.storage.local.get(["settings", "upd"]), fresh = upd?.latest && cmp(upd.latest, chrome.runtime.getManifest().version) > 0;
+  chrome.action.setBadgeBackgroundColor({ color: s.enabled === false ? "#5b6875" : "#00875a" });
+  chrome.action.setBadgeText({ text: s.enabled === false ? "OFF" : fresh ? "NEW" : "" });
+}
+badge();
+chrome.storage.onChanged.addListener((c) => {
+  if (c.settings || c.upd) badge();
+});
+async function checkUpdate() {
+  try {
+    const v = await latest();
+    await chrome.storage.local.set({ upd: { latest: v, at: Date.now() } });
+    if (cmp(v, chrome.runtime.getManifest().version) <= 0) return;
+    const { settings: s = {} } = await chrome.storage.local.get("settings");
+    if (s.autoUpdate === false || s.enabled === false || (await chrome.tabs.query({ audible: true })).length) return;
+    if (await call({ op: "autoUpdate" }) === "ok") chrome.runtime.reload();
+  } catch {
+  }
+}
+chrome.alarms.create("upd", { periodInMinutes: 360, delayInMinutes: 1 });
+chrome.alarms.onAlarm.addListener((a) => {
+  if (a.name === "upd") checkUpdate();
+});
+chrome.runtime.onStartup.addListener(checkUpdate);
 chrome.commands.onCommand.addListener(async (cmd, tab) => {
+  if (cmd === "power") {
+    const { settings = {} } = await chrome.storage.local.get("settings");
+    return chrome.storage.local.set({ settings: { ...settings, enabled: settings.enabled === false } });
+  }
   if (!tab?.id) return;
   if (cmd === "listen") return listen(tab).catch((e) => chrome.tabs.sendMessage(tab.id, { op: "asr", state: "error", error: e.message }).catch(() => {
   }));

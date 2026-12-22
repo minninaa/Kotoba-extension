@@ -18,4 +18,9 @@ Descarga **[Kotoba (.zip)](https://github.com/minninaa/Kotoba-extension/archive/
 - Si usas el modo privado, habilita Kotoba allí en `opera://extensions` → Detalles.
 
 ## Actualizar
-Reemplaza la carpeta y pulsa **recargar** en `opera://extensions`. No pulses «Quitar».
+Desde la versión 1.1.0, Kotoba se actualiza desde GitHub:
+- El icono muestra **NEW** cuando hay una versión nueva. Pulsa **«Actualizar»** en el icono, o ve a la biblioteca → **«Ayuda y ajustes» → «Actualizaciones» → «Actualizar ahora»**.
+- La primera vez te pide elegir la carpeta de Kotoba (la que cargaste en la página de extensiones). Si el navegador ofrece **«Permitir en cada visita»**, elígelo: así se actualiza solo, cuando no estás escuchando nada.
+- Tu historial, palabras y favoritos se conservan. **No pulses «Quitar»** en la página de extensiones: eso borra tu biblioteca.
+
+Si tienes la versión 1.0.0, actualiza una vez a mano: reemplaza el contenido de la carpeta por la versión nueva y pulsa recargar en la página de extensiones.

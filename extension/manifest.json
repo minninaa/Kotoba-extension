@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Kotoba: japonés con anime, videos y música",
   "short_name": "Kotoba",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "minimum_chrome_version": "122",
   "description": "Subtítulos y letras en japonés y español, desglose de cada frase, lectura de carteles y una biblioteca con todo lo que vas aprendiendo.",
   "icons": {
@@ -23,6 +23,7 @@
     "type": "module"
   },
   "permissions": [
+    "alarms",
     "webRequest",
     "storage",
     "unlimitedStorage",
@@ -106,6 +107,9 @@
         "default": "Alt+R"
       },
       "description": "Modo lectura: clic en palabras de la página"
+    },
+    "power": {
+      "description": "Encender o apagar Kotoba"
     }
   }
 }

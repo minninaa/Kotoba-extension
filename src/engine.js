@@ -6,6 +6,7 @@ import * as db from './lib/db.js';
 import { segmenter } from './lib/audio.js';
 import { decodeSubs, episodeOf } from './lib/subs.js';
 import { unzipSync } from 'fflate';
+import { savedFolder, canWrite, apply } from './lib/update.js';
 
 /* ---------- Diccionario ---------- */
 let D, K;
@@ -318,6 +319,7 @@ const ops = {
     const why = await r.text().catch(() => '');
     throw new Error(r.status === 401 ? 'La clave de Jimaku no es válida o no permite subir.' : r.status === 404 || r.status === 405 ? 'manual' : `Jimaku respondió con error ${r.status}${why ? ': ' + why.slice(0, 160) : ''}.`);
   },
+  autoUpdate: async () => { const dir = await savedFolder(); if (!dir || !(await canWrite(dir, false))) return 'noperm'; await apply(dir); return 'ok'; },
   saveAll: async ({ video, lines }) => { for (const line of lines) await save({ video, line }); translateLines(video.id); return lines.length; },
   // shortcut: los contadores de palabras de la frase vieja no se descuentan; restar si llegan a molestar
   fixLine: async ({ video, old, line }) => { await db.del('lines', `${video.id}|${old}`); return save({ video, line }); },

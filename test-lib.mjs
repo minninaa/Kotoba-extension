@@ -31,3 +31,5 @@ for (const [s,x] of [['昨日映画を見ました','Pasado'],['明日学校に�
 for (const [n,e] of [['[SubsPlease] Ojisan wa Kawaii Mono ga Osuki - 01 (1080p) [ABCD1234].ass',1],['Ojisan.wa.Kawaii.Mono.ga.Osuki.S01E03.1080p.WEB.srt',3],['おじさんはかわいいものがお好き。 第12話.srt',12],['Frieren_07.ass',7],['Show - 11v2.srt',11],['Series 2 - 04.srt',4]]) assert.equal(episodeOf(n),e,n);
 { const s=toSrt([{t:1.5,end:3,ja:'行こう',es:'Vamos'},{t:3725.25,end:3725.5,ja:'うん',es:''}],true); assert.equal(s,'1\n00:00:01,500 --> 00:00:03,000\n行こう\nVamos\n\n2\n01:02:05,250 --> 01:02:06,250\nうん\n'); assert.equal(parseSubs(s).length,2); }
 console.log('ok');
+import { cmp } from './src/lib/update.js';
+assert.equal(cmp('1.2.0','1.10.0'),-1); assert.equal(cmp('2.0','1.9.9'),1); assert.equal(cmp('1.1.0','1.1'),0); console.log('ok update');

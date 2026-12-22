@@ -2854,7 +2854,7 @@ var require_async = __commonJS({
         }
         return newArr;
       }
-      var apply = function(fn) {
+      var apply2 = function(fn) {
         var args = slice(arguments, 1);
         return function() {
           var callArgs = slice(arguments);
@@ -4529,7 +4529,7 @@ var require_async = __commonJS({
         nextTask([]);
       };
       var index = {
-        apply,
+        apply: apply2,
         applyEach,
         applyEachSeries,
         asyncify,
@@ -4631,7 +4631,7 @@ var require_async = __commonJS({
         wrapSync: asyncify
       };
       exports2["default"] = index;
-      exports2.apply = apply;
+      exports2.apply = apply2;
       exports2.applyEach = applyEach;
       exports2.applyEachSeries = applyEachSeries;
       exports2.asyncify = asyncify;
@@ -7112,6 +7112,71 @@ function unzipSync(data, opts) {
   return files;
 }
 
+// src/lib/update.js
+var REPO = "minninaa/Kotoba-extension";
+var RAW2 = `https://raw.githubusercontent.com/${REPO}/main/extension/manifest.json`;
+var ZIP = `https://github.com/${REPO}/archive/refs/heads/main.zip`;
+var idb = () => new Promise((ok, no) => {
+  const r = indexedDB.open("kotoba-upd", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("kv");
+  r.onsuccess = () => ok(r.result);
+  r.onerror = () => no(r.error);
+});
+var kv = async (k, v) => {
+  const d = await idb();
+  return new Promise((ok, no) => {
+    const t = d.transaction("kv", v === void 0 ? "readonly" : "readwrite"), s = t.objectStore("kv"), q = v === void 0 ? s.get(k) : s.put(v, k);
+    t.oncomplete = () => ok(q.result);
+    t.onerror = () => no(t.error);
+  });
+};
+var savedFolder = () => kv("dir");
+async function kotobaFolder(dir) {
+  const read = async (d) => {
+    try {
+      return JSON.parse(await (await (await d.getFileHandle("manifest.json")).getFile()).text());
+    } catch {
+      return null;
+    }
+  };
+  let m = await read(dir);
+  if (!m) {
+    try {
+      const sub = await dir.getDirectoryHandle("extension");
+      if (m = await read(sub)) dir = sub;
+    } catch {
+    }
+  }
+  if (m?.short_name !== "Kotoba") throw new Error("Esa carpeta no es la de Kotoba. Elige la carpeta que cargaste en la p\xE1gina de extensiones (la que tiene manifest.json).");
+  return dir;
+}
+async function canWrite(dir, ask) {
+  const o = { mode: "readwrite" };
+  return await dir.queryPermission(o) === "granted" || ask && await dir.requestPermission(o) === "granted";
+}
+async function apply(dir, step = () => {
+}) {
+  step("Descargando la versi\xF3n nueva desde GitHub\u2026");
+  const r = await fetch(ZIP, { cache: "no-store" });
+  if (!r.ok) throw new Error(`No se pudo descargar la actualizaci\xF3n (error ${r.status}).`);
+  const all = unzipSync(new Uint8Array(await r.arrayBuffer()), { filter: (f) => /^[^/]+\/extension\/.+[^/]$/.test(f.name) });
+  const files = Object.entries(all).map(([n, d]) => [n.replace(/^[^/]+\/extension\//, ""), d]);
+  const man = files.find(([n]) => n === "manifest.json");
+  if (!man || JSON.parse(new TextDecoder().decode(man[1])).short_name !== "Kotoba" || files.length < 20) throw new Error("El paquete descargado no parece v\xE1lido; no se cambi\xF3 nada.");
+  dir = await kotobaFolder(dir);
+  let k = 0;
+  for (const [path, data] of files) {
+    const parts = path.split("/"), name = parts.pop();
+    let d = dir;
+    for (const p2 of parts) d = await d.getDirectoryHandle(p2, { create: true });
+    const w = await (await d.getFileHandle(name, { create: true })).createWritable();
+    await w.write(data);
+    await w.close();
+    if (++k % 10 === 0) step(`Instalando: ${k} de ${files.length} archivos\u2026`);
+  }
+  step("Listo. Reiniciando Kotoba\u2026");
+}
+
 // src/engine.js
 var D;
 var K;
@@ -7539,6 +7604,12 @@ var ops = {
     if (r.ok) return true;
     const why = await r.text().catch(() => "");
     throw new Error(r.status === 401 ? "La clave de Jimaku no es v\xE1lida o no permite subir." : r.status === 404 || r.status === 405 ? "manual" : `Jimaku respondi\xF3 con error ${r.status}${why ? ": " + why.slice(0, 160) : ""}.`);
+  },
+  autoUpdate: async () => {
+    const dir = await savedFolder();
+    if (!dir || !await canWrite(dir, false)) return "noperm";
+    await apply(dir);
+    return "ok";
   },
   saveAll: async ({ video, lines }) => {
     for (const line of lines) await save({ video, line });

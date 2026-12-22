@@ -4,6 +4,7 @@ import * as db from './lib/db.js';
 import { videoLabel } from './lib/meta.js';
 import { noteFields, ankiFile, sendToAnki } from './lib/anki.js';
 import { toSrt } from './lib/subs.js';
+import { REPO, cmp, latest, savedFolder, pickFolder, canWrite, apply } from './lib/update.js';
 import { romaji, scriptOf, toHira, hasKana } from './lib/jp.js';
 import { shortcutsHelp, BROWSER, getSettings, setSettings, isDark, call, G, breakdown, wordCard, lvBadge, meaning, freqBand, speak, clock, settingsPanel, starBtn, toggleFav, setStar } from './lib/ui.js';
 
@@ -96,7 +97,7 @@ const views = {
     return h`<h1>Favoritos</h1><p class="sub">Lo que marcaste con la estrella.</p>${w.length + l.length + g.length ? '' : h`<div class="empty"><p>Aún no tienes favoritos. Toca ☆ junto a una palabra, frase o forma gramatical.</p></div>`}
       ${w.length ? h`<h2>Palabras <small>${w.length}</small></h2>${list(w, wRow, '')}` : ''}${l.length ? h`<h2>Frases <small>${l.length}</small></h2>${list(l, x => lRow(x, true), '')}` : ''}${g.length ? h`<h2>Gramática <small>${g.length}</small></h2><ul class="rows">${g.map(x => gRow(G.get(x.id), x))}</ul>` : ''}`;
   },
-  ayuda() { setTimeout(() => { settingsPanel($('#set')); $('#keys').innerHTML = shortcutsHelp(); }); return raw(`<h1>Ayuda y ajustes</h1>${help}<h2>Ajustes de los subtítulos</h2><div id="set" class="empty"></div>`); },
+  ayuda() { setTimeout(() => { settingsPanel($('#set')); $('#keys').innerHTML = shortcutsHelp(); updView(); }); return raw(`<h1>Ayuda y ajustes</h1><h2 id="act">Actualizaciones</h2><div id="upd" class="empty"></div>${help}<h2>Ajustes de los subtítulos</h2><div id="set" class="empty"></div>`); },
   ver(id) {
     const v = vOf(id); if (!v) return h`<div class="empty"><p>Este contenido ya no está en el historial.</p><a href="#historial">Volver al historial</a></div>`;
     F.vid = ''; const tab = ctx.vt || 'res', ls = L.filter(l => l.vid === id), ws = W.filter(w => w.vids?.[id]), gs = GR.filter(g => g.vids?.[id]);
@@ -161,6 +162,28 @@ async function review(items) { ctx.rev = { items, i: 0, ok: 0, bad: [], open: fa
 async function answer() {
   const R = ctx.rev, x = R.items[R.i];
   try { const b = x.ja ? await call('analyze', { text: x.ja, full: true }).then(a => { if (x.es) a.es = x.es; return breakdown(a); }) : wordCard(await call('word', { k: x.k })); if ($('#ans') && R.items[R.i] === x) $('#ans').innerHTML = b; } catch (e) { if ($('#ans')) $('#ans').textContent = e.message; }
+}
+
+/* ---------- Actualizaciones ---------- */
+async function updView(msg) {
+  const box = $('#upd'); if (!box) return;
+  const mine = chrome.runtime.getManifest().version, { upd } = await chrome.storage.local.get('upd'), dir = await savedFolder();
+  const fresh = upd?.latest && cmp(upd.latest, mine) > 0;
+  box.innerHTML = h`<p>Versión instalada: <b>${mine}</b>${upd?.latest ? h` · en GitHub: <b>${upd.latest}</b>` : ''}${fresh ? h` · <b style="color:var(--signal)">hay una versión nueva</b>` : upd?.latest ? ' · estás al día' : ''}</p>
+    <p class="sub">${dir ? `Carpeta de Kotoba: «${dir.name}».` : 'La primera vez que actualices te pediré elegir la carpeta de Kotoba (la que cargaste en la página de extensiones). Si te ofrece «Permitir en cada visita», elígelo para que las actualizaciones automáticas funcionen.'}</p>
+    <div class="bar"><button class="btn main" data-upd="go" ${raw(fresh ? '' : 'disabled')}>Actualizar ahora</button><button class="btn" data-upd="check">Buscar actualización</button>${dir ? h`<button class="btn" data-upd="pick">Cambiar carpeta</button>` : ''}<a class="btn" style="text-decoration:none" target="_blank" rel="noreferrer" href="https://github.com/${REPO}">Ver en GitHub</a></div>
+    <p id="updst" role="status">${msg || ''}</p>`;
+}
+async function updAct(a) {
+  const st = m => { const p = $('#updst'); if (p) p.textContent = m; };
+  try {
+    if (a === 'check') { st('Buscando…'); const v = await latest(); await chrome.storage.local.set({ upd: { latest: v, at: Date.now() } }); return updView(cmp(v, chrome.runtime.getManifest().version) > 0 ? `La versión ${v} está disponible.` : 'Ya tienes la última versión.'); }
+    if (a === 'pick') { await pickFolder(); return updView('Carpeta guardada.'); }
+    let dir = await savedFolder();
+    if (!dir) dir = await pickFolder();
+    if (!(await canWrite(dir, true))) throw new Error('Sin permiso para escribir en la carpeta de Kotoba. Vuelve a intentarlo y acepta el permiso.');
+    await apply(dir, st); setTimeout(() => chrome.runtime.reload(), 500);
+  } catch (e) { st(e.name === 'AbortError' ? 'Cancelado: no se eligió ninguna carpeta.' : e.message); }
 }
 
 /* ---------- Subtítulos ---------- */
@@ -245,6 +268,7 @@ document.addEventListener('click', async e => {
   const d = b.dataset;
   if (d.chip) { const on = ['dic', 'view', 'hk'].includes(d.chip) ? d.v : F[d.chip] === d.v ? '' : d.v; keep({ [d.chip]: on, ...(d.chip === 'dic' ? { q: '' } : {}) }); shown = 60; render(); }
   else if (d.vt) { ctx.vt = d.vt; shown = 60; render(); } else if (d.w || d.word) wordDlg(d.w || d.word); else if (d.l) lineDlg(d.l); else if (d.g) gramDlg(d.g);
+  else if (d.upd) updAct(d.upd);
   else if (d.srt) srtDlg(d.srt);
   else if (d.go) go(d.go); else if (d.say) speak(d.say); else if ('close' in d) dlg.close(); else if (d.edit) editDlg(d.edit);
   else if (d.fav) { const on = await toggleFav(b); await refresh(); document.querySelectorAll('[data-fav]').forEach(x => { if (x.dataset.id === d.id && x.dataset.fav === d.fav) setStar(x, on); }); if (view === 'favoritos' && !dlg.open) render(); }

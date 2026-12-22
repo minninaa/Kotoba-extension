@@ -3,10 +3,18 @@ const $ = s => document.querySelector(s); document.body.classList.toggle('dark',
 chrome.storage.onChanged.addListener(c => { if (c.settings) document.body.classList.toggle('dark', isDark({ theme: 'dark', ...c.settings.newValue })); });
 const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 settingsPanel($('#set'));
+{ const { upd } = await chrome.storage.local.get('upd'), mine = chrome.runtime.getManifest().version;
+  const newer = upd?.latest && upd.latest.split('.').map(Number).reduce((r, n, i) => r || Math.sign(n - (+mine.split('.')[i] || 0)), 0) > 0;
+  if (newer) { const p = $('#upd'); p.hidden = false; p.innerHTML = `Versión nueva <b>${upd.latest}</b> disponible. <button class="btn" id="updgo" style="margin-top:6px;width:100%">Actualizar</button>`; $('#updgo').onclick = () => { call('library', { hash: '#ayuda' }); close(); }; } }
+const pw = $('#power'), S0 = await getSettings();
+const showPower = on => { pw.checked = on; document.body.classList.toggle('off', !on); $('.power span').textContent = on ? 'Kotoba encendido' : 'Kotoba apagado'; };
+showPower(S0.enabled !== false);
+pw.onchange = async () => { const s = await getSettings(); await chrome.storage.local.set({ settings: { ...s, enabled: pw.checked } }); showPower(pw.checked); if (!pw.checked) $('#s').textContent = 'Kotoba está apagado en todas las páginas. Enciéndelo aquí cuando quieras.'; };
 $('#keys').innerHTML = shortcutsHelp();
 $('#help').onclick = () => { const k = $('#keys'); k.hidden = !k.hidden; $('#help').setAttribute('aria-expanded', !k.hidden); };
 const st = await chrome.tabs.sendMessage(tab.id, { op: 'status' }).catch(() => null);
 $('#t').textContent = st?.label || 'Kotoba';
+if ((await getSettings()).enabled === false) setTimeout(() => { $('#s').textContent = 'Kotoba está apagado en todas las páginas. Enciéndelo aquí cuando quieras.'; });
 if (st?.prog) setTimeout(() => { $('#s').textContent = st.prog; });
 $('#s').textContent = st?.label ? st.src || 'Sin texto en japonés todavía. Escucha el audio o carga un archivo desde el botón あ del reproductor.' : 'Abre un video o una canción. Si la página ya estaba abierta al instalar, recárgala. «Leer carteles» sirve en cualquier página.';
 document.querySelector('[data-a=read]').textContent = st?.read ? 'Salir del modo lectura' : 'Modo lectura: clic en palabras';

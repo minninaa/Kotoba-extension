@@ -16,14 +16,14 @@ cp(M + 'detection/PP-OCRv5_mobile_det_infer.ort', 'vendor/ocr/det.ort'); cp(M + 
 const music = ['open.spotify.com', 'music.apple.com', 'beta.music.apple.com', 'music.youtube.com', 'www.deezer.com', 'listen.tidal.com', 'tidal.com', 'soundcloud.com', 'music.amazon.com', 'music.amazon.es', 'music.amazon.com.mx', 'music.amazon.co.jp'].map(x => `https://${x}/*`);
 const icons = { 16: 'icons/16.png', 48: 'icons/48.png', 128: 'icons/128.png' };
 fs.writeFileSync(O + 'manifest.json', JSON.stringify({
-  manifest_version: 3, name: 'Kotoba: japonés con anime, videos y música', short_name: 'Kotoba', version: '1.0.0', minimum_chrome_version: '122',
+  manifest_version: 3, name: 'Kotoba: japonés con anime, videos y música', short_name: 'Kotoba', version: '1.1.0', minimum_chrome_version: '122',
   description: 'Subtítulos y letras en japonés y español, desglose de cada frase, lectura de carteles y una biblioteca con todo lo que vas aprendiendo.',
   icons, action: { default_popup: 'popup.html', default_icon: icons }, background: { service_worker: 'background.js', type: 'module' },
-  permissions: ['webRequest', 'storage', 'unlimitedStorage', 'offscreen', 'tabCapture', 'activeTab'], host_permissions: ['<all_urls>'],
+  permissions: ['alarms', 'webRequest', 'storage', 'unlimitedStorage', 'offscreen', 'tabCapture', 'activeTab'], host_permissions: ['<all_urls>'],
   content_security_policy: { extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" },
   content_scripts: [
     { matches: ['https://www.youtube.com/*', 'https://m.youtube.com/*'], js: ['page-yt.js'], run_at: 'document_start', world: 'MAIN' },
     { matches: music, js: ['page-media.js'], run_at: 'document_start', world: 'MAIN' },
     { matches: ['http://*/*', 'https://*/*'], js: ['content.js'], run_at: 'document_idle', all_frames: true, match_origin_as_fallback: false }],
-  commands: { toggle: { suggested_key: { default: 'Alt+J' }, description: 'Mostrar u ocultar subtítulos' }, signs: { suggested_key: { default: 'Alt+C' }, description: 'Leer carteles en pantalla' }, listen: { suggested_key: { default: 'Alt+A' }, description: 'Escuchar el audio en japonés' }, read: { suggested_key: { default: 'Alt+R' }, description: 'Modo lectura: clic en palabras de la página' } },
+  commands: { toggle: { suggested_key: { default: 'Alt+J' }, description: 'Mostrar u ocultar subtítulos' }, signs: { suggested_key: { default: 'Alt+C' }, description: 'Leer carteles en pantalla' }, listen: { suggested_key: { default: 'Alt+A' }, description: 'Escuchar el audio en japonés' }, read: { suggested_key: { default: 'Alt+R' }, description: 'Modo lectura: clic en palabras de la página' }, power: { description: 'Encender o apagar Kotoba' } },
 }, null, 2));

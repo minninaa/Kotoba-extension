@@ -179,7 +179,7 @@ async function call(op, m = {}) {
   if (r.err) throw new Error(r.err);
   return r.ok;
 }
-var DEFAULTS = { on: true, mode: "replace", showEs: true, furigana: true, romaji: false, colors: true, size: 100, sizeEs: 100, pos: 8, bg: 45, autoSigns: false, posTop: 78, theme: "dark", liveSigns: true, autoListen: true, bgRate: "1", jimakuKey: "", hoverPause: true, model: "onnx-community/whisper-small" };
+var DEFAULTS = { enabled: true, autoUpdate: true, on: true, mode: "replace", showEs: true, furigana: true, romaji: false, colors: true, size: 100, sizeEs: 100, pos: 8, bg: 45, autoSigns: false, posTop: 78, theme: "dark", liveSigns: true, autoListen: true, bgRate: "1", jimakuKey: "", hoverPause: true, model: "onnx-community/whisper-small" };
 var getSettings = async () => ({ ...DEFAULTS, ...(await chrome.storage.local.get("settings")).settings });
 var setSettings = async (p) => {
   const s = { ...await getSettings(), ...p };
@@ -212,6 +212,9 @@ var GROUPS = [
   ["Carteles", [
     ["liveSigns", "Traducir carteles en vivo", void 0, "Lee la imagen cada uno o dos segundos mientras se reproduce. Desact\xEDvalo si el video va lento."],
     ["autoSigns", "Leer carteles al pausar"]
+  ]],
+  ["Actualizaciones", [
+    ["autoUpdate", "Actualizar autom\xE1ticamente desde GitHub", void 0, "Solo si ya elegiste la carpeta de Kotoba con permiso permanente. Se actualiza cuando no est\xE1s escuchando nada."]
   ]],
   ["Jimaku", [
     ["jimakuKey", "Clave de Jimaku", "text", "Opcional. Crea una cuenta gratis en jimaku.cc y copia tu clave de API: los cap\xEDtulos de anime traen el japon\xE9s completo desde el inicio, tambi\xE9n en Crunchyroll."]
@@ -258,6 +261,33 @@ chrome.storage.onChanged.addListener((c) => {
 });
 var [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 settingsPanel($("#set"));
+{
+  const { upd } = await chrome.storage.local.get("upd"), mine = chrome.runtime.getManifest().version;
+  const newer = upd?.latest && upd.latest.split(".").map(Number).reduce((r, n, i) => r || Math.sign(n - (+mine.split(".")[i] || 0)), 0) > 0;
+  if (newer) {
+    const p = $("#upd");
+    p.hidden = false;
+    p.innerHTML = `Versi\xF3n nueva <b>${upd.latest}</b> disponible. <button class="btn" id="updgo" style="margin-top:6px;width:100%">Actualizar</button>`;
+    $("#updgo").onclick = () => {
+      call("library", { hash: "#ayuda" });
+      close();
+    };
+  }
+}
+var pw = $("#power");
+var S0 = await getSettings();
+var showPower = (on2) => {
+  pw.checked = on2;
+  document.body.classList.toggle("off", !on2);
+  $(".power span").textContent = on2 ? "Kotoba encendido" : "Kotoba apagado";
+};
+showPower(S0.enabled !== false);
+pw.onchange = async () => {
+  const s = await getSettings();
+  await chrome.storage.local.set({ settings: { ...s, enabled: pw.checked } });
+  showPower(pw.checked);
+  if (!pw.checked) $("#s").textContent = "Kotoba est\xE1 apagado en todas las p\xE1ginas. Enci\xE9ndelo aqu\xED cuando quieras.";
+};
 $("#keys").innerHTML = shortcutsHelp();
 $("#help").onclick = () => {
   const k = $("#keys");
@@ -266,6 +296,9 @@ $("#help").onclick = () => {
 };
 var st = await chrome.tabs.sendMessage(tab.id, { op: "status" }).catch(() => null);
 $("#t").textContent = st?.label || "Kotoba";
+if ((await getSettings()).enabled === false) setTimeout(() => {
+  $("#s").textContent = "Kotoba est\xE1 apagado en todas las p\xE1ginas. Enci\xE9ndelo aqu\xED cuando quieras.";
+});
 if (st?.prog) setTimeout(() => {
   $("#s").textContent = st.prog;
 });
