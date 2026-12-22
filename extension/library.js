@@ -154,6 +154,18 @@ async function sendToAnki(notes, deck, onStep = () => {
   return { added, dup };
 }
 
+// src/lib/subs.js
+function toSrt(lines, withEs) {
+  const ts = (s) => {
+    const ms = Math.max(0, Math.round(s * 1e3)), p2 = (n, w = 2) => String(n).padStart(w, "0");
+    return `${p2(Math.floor(ms / 36e5))}:${p2(Math.floor(ms / 6e4) % 60)}:${p2(Math.floor(ms / 1e3) % 60)},${p2(ms % 1e3, 3)}`;
+  };
+  return lines.map((l, i) => `${i + 1}
+${ts(l.t)} --> ${ts(Math.max(l.end, l.t + 1))}
+${l.ja}${withEs && l.es ? "\n" + l.es : ""}
+`).join("\n");
+}
+
 // src/lib/grammar.js
 var RAW = `
 desu|5|\uFF5E\u3067\u3059|es / soy / son (cort\xE9s)|C\xF3pula cort\xE9s. Va despu\xE9s de un sustantivo o adjetivo.|#\u540D\u8A5E \u3067\u3059;#\u5F62\u5BB9\u8A5E \u3067\u3059|\u79C1\u306F\u5B66\u751F\u3067\u3059\u3002|Soy estudiante.
@@ -510,7 +522,7 @@ async function call(op, m = {}) {
   if (r.err) throw new Error(r.err);
   return r.ok;
 }
-var DEFAULTS = { on: true, mode: "replace", showEs: true, furigana: true, romaji: false, colors: true, size: 100, sizeEs: 100, pos: 8, bg: 45, autoSigns: false, posTop: 78, liveSigns: true, autoListen: true, bgRate: "1", jimakuKey: "", hoverPause: true, model: "onnx-community/whisper-small" };
+var DEFAULTS = { on: true, mode: "replace", showEs: true, furigana: true, romaji: false, colors: true, size: 100, sizeEs: 100, pos: 8, bg: 45, autoSigns: false, posTop: 78, theme: "dark", liveSigns: true, autoListen: true, bgRate: "1", jimakuKey: "", hoverPause: true, model: "onnx-community/whisper-small" };
 var getSettings = async () => ({ ...DEFAULTS, ...(await chrome.storage.local.get("settings")).settings });
 var setSettings = async (p2) => {
   const s = { ...await getSettings(), ...p2 };
@@ -585,28 +597,41 @@ async function speak(t) {
   if (v) u.voice = v;
   speechSynthesis.speak(u);
 }
-var CTRL = [
-  ["mode", "D\xF3nde va el japon\xE9s", [["replace", "Japon\xE9s arriba, espa\xF1ol abajo"], ["above", "Encima del subt\xEDtulo del sitio"]], "La primera opci\xF3n apaga sola la traducci\xF3n del sitio cuando el reproductor lo permite."],
-  ["size", "Tama\xF1o del japon\xE9s", [50, 250, 5, "%"]],
-  ["sizeEs", "Tama\xF1o del espa\xF1ol", [50, 250, 5, "%"]],
-  ["pos", "Altura en pantalla", [0, 88, 1, "%"], "Tambi\xE9n puedes arrastrar los subt\xEDtulos."],
-  ["bg", "Fondo oscuro", [0, 100, 5, "%"]],
-  ["showEs", "Mostrar espa\xF1ol"],
-  ["furigana", "Mostrar furigana"],
-  ["romaji", "Mostrar romaji"],
-  ["colors", "Subrayar por nivel JLPT"],
-  ["autoListen", "Escuchar el audio autom\xE1ticamente", void 0, "Si el video no trae subt\xEDtulos en japon\xE9s, lo transcribe solo: entero de antemano si el sitio lo permite, o mientras lo ves."],
-  ["bgRate", "Velocidad al transcribir sin mirar", [["1", "Normal (m\xE1s preciso)"], ["1.25", "1,25\xD7"], ["1.5", "1,5\xD7 (m\xE1s r\xE1pido, algo menos preciso)"]]],
-  ["jimakuKey", "Clave de Jimaku (subt\xEDtulos japoneses de anime)", "text", "Opcional. Crea una cuenta gratis en jimaku.cc y copia tu clave de API: as\xED los cap\xEDtulos de anime traen el japon\xE9s completo desde el inicio, tambi\xE9n en Crunchyroll."],
-  ["liveSigns", "Traducir carteles en vivo", void 0, "Lee la imagen cada uno o dos segundos mientras se reproduce. Desact\xEDvalo si el video va lento."],
-  ["hoverPause", "Pausar al pasar el mouse por una palabra"],
-  ["autoSigns", "Leer carteles al pausar"]
-];
+var isDark = (s) => s.theme === "dark" || s.theme === "auto" && matchMedia("(prefers-color-scheme:dark)").matches;
 var MODELS = [["onnx-community/whisper-base", "R\xE1pido (base)"], ["onnx-community/whisper-small", "Equilibrado (small)"], ["onnx-community/whisper-large-v3-turbo", "Preciso (large v3 turbo, pide buena GPU)"]];
-async function settingsPanel(root) {
+var GROUPS = [
+  ["Apariencia", [
+    ["theme", "Tema de Kotoba", [["dark", "Oscuro"], ["light", "Claro"], ["auto", "Igual que el sistema"]]],
+    ["size", "Tama\xF1o del japon\xE9s", [50, 250, 5, "%"]],
+    ["sizeEs", "Tama\xF1o del espa\xF1ol", [50, 250, 5, "%"]],
+    ["pos", "Altura en pantalla", [0, 88, 1, "%"], "Tambi\xE9n puedes arrastrar los subt\xEDtulos."],
+    ["bg", "Fondo oscuro detr\xE1s del texto", [0, 100, 5, "%"]]
+  ]],
+  ["Subt\xEDtulos", [
+    ["mode", "D\xF3nde va el japon\xE9s", [["replace", "Japon\xE9s arriba, espa\xF1ol abajo"], ["above", "Encima del subt\xEDtulo del sitio"]], "La primera opci\xF3n oculta sola la traducci\xF3n del sitio cuando el reproductor lo permite."],
+    ["showEs", "Mostrar espa\xF1ol"],
+    ["furigana", "Mostrar furigana"],
+    ["romaji", "Mostrar romaji"],
+    ["colors", "Subrayar por nivel JLPT"],
+    ["hoverPause", "Pausar al pasar el mouse por una palabra"]
+  ]],
+  ["Audio y voz", [
+    ["autoListen", "Escuchar el audio autom\xE1ticamente", void 0, "Si el video no trae subt\xEDtulos en japon\xE9s, lo transcribe solo: entero de antemano si el sitio lo permite, o mientras lo ves."],
+    ["model", "Modelo de voz", MODELS, "Se descarga una vez y funciona en tu equipo."],
+    ["bgRate", "Velocidad al transcribir sin mirar", [["1", "Normal (m\xE1s preciso)"], ["1.25", "1,25\xD7"], ["1.5", "1,5\xD7 (m\xE1s r\xE1pido, algo menos preciso)"]]]
+  ]],
+  ["Carteles", [
+    ["liveSigns", "Traducir carteles en vivo", void 0, "Lee la imagen cada uno o dos segundos mientras se reproduce. Desact\xEDvalo si el video va lento."],
+    ["autoSigns", "Leer carteles al pausar"]
+  ]],
+  ["Jimaku", [
+    ["jimakuKey", "Clave de Jimaku", "text", "Opcional. Crea una cuenta gratis en jimaku.cc y copia tu clave de API: los cap\xEDtulos de anime traen el japon\xE9s completo desde el inicio, tambi\xE9n en Crunchyroll."]
+  ]]
+];
+var control = (s, [k, label, kind, help2]) => h`<label class="${kind === "text" || kind && typeof kind[0][0] === "string" ? "wide" : ""}"><span>${label}</span>${kind === "text" ? h`<input type="text" data-k="${k}" value="${s[k]}" autocomplete="off" spellcheck="false">` : !kind ? h`<input type="checkbox" data-k="${k}" ${raw(s[k] ? "checked" : "")}>` : typeof kind[0] === "number" ? h`<output>${s[k]}${kind[3]}</output><input type="range" data-k="${k}" min="${kind[0]}" max="${kind[1]}" step="${kind[2]}" value="${s[k]}">` : h`<select data-k="${k}">${kind.map(([v, t]) => h`<option value="${v}" ${raw(s[k] === v ? "selected" : "")}>${t}</option>`)}</select>`}${help2 ? h`<small>${help2}</small>` : ""}</label>`;
+async function settingsPanel(root, only) {
   const s = await getSettings();
-  root.innerHTML = h`<div class="set">${CTRL.map(([k, label, kind, help2]) => h`<label class="${kind === "text" || kind && typeof kind[0][0] === "string" ? "wide" : ""}"><span>${label}</span>${kind === "text" ? h`<input type="text" data-k="${k}" value="${s[k]}" autocomplete="off" spellcheck="false">` : !kind ? h`<input type="checkbox" data-k="${k}" ${raw(s[k] ? "checked" : "")}>` : typeof kind[0] === "number" ? h`<output>${s[k]}${kind[3]}</output><input type="range" data-k="${k}" min="${kind[0]}" max="${kind[1]}" step="${kind[2]}" value="${s[k]}">` : h`<select data-k="${k}">${kind.map(([v, t]) => h`<option value="${v}" ${raw(s[k] === v ? "selected" : "")}>${t}</option>`)}</select>`}${help2 ? h`<small>${help2}</small>` : ""}</label>`)}
-    <label class="wide"><span>Modelo para escuchar el audio</span><select data-k="model">${MODELS.map(([v, t]) => h`<option value="${v}" ${raw(s.model === v ? "selected" : "")}>${t}</option>`)}</select><small>Se descarga una vez y funciona en tu equipo.</small></label></div>`;
+  root.innerHTML = h`${GROUPS.filter(([g]) => !only || g === only).map(([g, items]) => h`<section class="set">${only ? "" : h`<h5 class="grp">${g}</h5>`}${items.map((c) => control(s, c))}</section>`)}`;
   root.oninput = (e) => {
     const el = e.target, k = el.dataset.k;
     if (!k) return;
@@ -770,7 +795,7 @@ var views = {
     const sib = v.kind === "anime" ? V.filter((x) => x.kind === "anime" && x.series === v.series).sort((a, b) => a.season - b.season || a.episode - b.episode) : [], i = sib.indexOf(v);
     const st = (x) => h`<a href="${href(x)}">${x === sib[i - 1] ? "\u25C0 " : ""}Capítulo ${x.episode}${x.title ? ` ${x.title}` : ""}${x === sib[i + 1] ? " \u25B6" : ""}</a>`;
     return h`<div class="head">${thumb(v)}<div><h1>${videoLabel(v)}</h1><p class="sub">${KINDS[v.kind]} en ${v.site}, visto el ${day(v.seen)}</p>
-      <div class="bar"><a class="btn main" style="text-decoration:none" href="${/^https?:/.test(v.url) ? v.url : "#"}" target="_blank" rel="noreferrer">Volver a ver</a><button class="btn" data-review>Repasar todo</button><button class="btn" data-edit="${id}">Editar datos</button><button class="btn" data-del="${id}">Eliminar</button></div>
+      <div class="bar"><a class="btn main" style="text-decoration:none" href="${/^https?:/.test(v.url) ? v.url : "#"}" target="_blank" rel="noreferrer">Volver a ver</a><button class="btn" data-review>Repasar todo</button><button class="btn" data-srt="${id}">Descargar subtítulos (.srt)</button><button class="btn" data-edit="${id}">Editar datos</button><button class="btn" data-del="${id}">Eliminar</button></div>
       ${sib.length > 1 ? h`<div class="station">${sib[i - 1] ? st(sib[i - 1]) : h`<span></span>`}${sib[i + 1] ? st(sib[i + 1]) : h`<span></span>`}</div>` : ""}</div></div>
       <div class="tabs" role="tablist">${[["res", "Resumen"], ["frases", `Frases (${ls.length})`], ["palabras", `Palabras (${ws.length})`], ["gram", `Gram\xE1tica (${gs.length})`]].map(([k, n]) => h`<button role="tab" data-vt="${k}" aria-selected="${tab === k}">${n}</button>`)}</div>
       ${tab === "res" ? ls.length ? h`<p class="sub">${count(ls.length, "frase", "frases")} · ${count(ws.length, "palabra distinta", "palabras distintas")} · ${count(ws.filter((w) => Object.keys(w.vids).length === 1).length, "nueva", "nuevas")} en este contenido</p>
@@ -871,6 +896,51 @@ async function answer() {
     if ($("#ans")) $("#ans").textContent = e.message;
   }
 }
+async function srtDlg(id) {
+  const jid = (await get("cues", id))?.jimakuId;
+  const v = vOf(id), ls = L.filter((l) => l.vid === id && ["sub", "lyric", "audio"].includes(l.kind) && l.end > 0).sort((a, b) => a.t - b.t);
+  if (!ls.length) return openDlg("Descargar subt\xEDtulos", h`<div class="empty"><p>Este contenido todavía no tiene frases con tiempo. Se guardan al verlo con subtítulos o al transcribir el audio.</p></div>`);
+  const heard = ls.filter((l) => l.kind === "audio").length;
+  openDlg("Descargar subt\xEDtulos", h`<div class="bd"><p>${count(ls.length, "frase", "frases")} con su tiempo${heard ? `, ${heard} de ellas transcritas del audio` : ""}. El archivo sirve en VLC, mpv, otros reproductores o para cargarlo de nuevo en Kotoba.</p>
+    <div class="bar"><button class="btn main" data-srtgo="ja">Solo japonés</button><button class="btn" data-srtgo="both">Japonés y español</button></div>
+    ${heard ? h`<p class="sub">Las frases transcritas pueden tener errores: corrígelas con ✎ antes de descargar.</p>` : ""}
+    ${v.kind === "anime" ? h`<h3>Compartir en Jimaku</h3><p>Así otras personas pueden usarlos con Kotoba o cualquier reproductor. Descarga primero «Solo japonés», entra con tu cuenta y súbelo en la página del anime. ${heard ? "Indica en la descripci\xF3n que es una transcripci\xF3n autom\xE1tica (Whisper) y revisa las reglas de Jimaku sobre ese tipo de subt\xEDtulos." : ""}</p>
+      <div class="bar"><button class="btn main" data-jup>Subir a Jimaku</button><a class="btn" style="text-decoration:none" target="_blank" rel="noreferrer" href="${jid ? `https://jimaku.cc/entry/${jid}` : `https://jimaku.cc/?query=${encodeURIComponent(v.series || "")}`}">Abrir ${v.series || "el anime"} en Jimaku</a></div><p id="jupst" role="status"></p>` : ""}</div>`);
+  const up = dlg.querySelector("[data-jup]");
+  if (up) up.onclick = async () => {
+    const st = $("#jupst"), { jimakuKey: key } = await getSettings();
+    if (!key) {
+      st.textContent = "Primero agrega tu clave de Jimaku en \xABAyuda y ajustes\xBB.";
+      return;
+    }
+    const pad = (n) => String(n ?? 0).padStart(2, "0"), fname = `${(v.series || "anime").replace(/[\\/:*?"<>|]+/g, " ").trim()} - ${pad(v.episode)} [Kotoba${heard ? " Whisper" : ""}].ja.srt`;
+    if (!confirm(`Se subir\xE1 \xAB${fname}\xBB (${count(ls.length, "frase", "frases")}) a Jimaku, donde quedar\xE1 p\xFAblico para cualquier persona. \xBFContinuar?`)) return;
+    up.disabled = true;
+    st.textContent = "Subiendo\u2026";
+    try {
+      let id2 = jid;
+      if (!id2) {
+        const r = await call("jimaku", { key, series: v.series, season: v.season, episode: v.episode });
+        id2 = r.id;
+      }
+      if (!id2) throw new Error(`No encontr\xE9 \xAB${v.series}\xBB en Jimaku. Cr\xE9alo o s\xFAbelo desde jimaku.cc.`);
+      await call("jimakuUpload", { key, id: id2, name: fname, text: toSrt(ls, false) });
+      st.textContent = `Listo: \xAB${fname}\xBB qued\xF3 publicado en Jimaku.`;
+    } catch (x) {
+      st.textContent = x.message === "manual" ? "Jimaku no acepta subidas desde la extensi\xF3n. Descarga \xABSolo japon\xE9s\xBB y s\xFAbelo con el bot\xF3n \xABAbrir en Jimaku\xBB." : x.message;
+    } finally {
+      up.disabled = false;
+    }
+  };
+  dlg.querySelectorAll("[data-srtgo]").forEach((b) => {
+    b.onclick = () => {
+      const a = document.createElement("a"), name = videoLabel(v).replace(/[^\p{L}\p{N} _-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 90) || "kotoba";
+      a.href = URL.createObjectURL(new Blob([toSrt(ls, b.dataset.srtgo === "both")], { type: "text/plain" }));
+      a.download = `${name}${b.dataset.srtgo === "both" ? " ja-es" : " ja"}.srt`;
+      a.click();
+    };
+  });
+}
 async function notesOf(items) {
   const out2 = [];
   for (const x of items) {
@@ -966,6 +1036,7 @@ document.addEventListener("click", async (e) => {
   } else if (d.w || d.word) wordDlg(d.w || d.word);
   else if (d.l) lineDlg(d.l);
   else if (d.g) gramDlg(d.g);
+  else if (d.srt) srtDlg(d.srt);
   else if (d.go) go(d.go);
   else if (d.say) speak(d.say);
   else if ("close" in d) dlg.close();
@@ -1012,8 +1083,8 @@ document.addEventListener("click", async (e) => {
     render();
   } else if (b.id === "theme") {
     const on = !document.body.classList.contains("dark");
-    localStorage.dark = on ? 1 : 0;
     document.body.classList.toggle("dark", on);
+    setSettings({ theme: on ? "dark" : "light" });
   }
 });
 function pick(c, on) {
@@ -1070,6 +1141,9 @@ addEventListener("focus", async () => {
   await refresh();
   if ((L.length !== n || V.length !== m) && !dlg.open && view !== "repaso") render();
 });
-document.body.classList.toggle("dark", localStorage.dark ? localStorage.dark === "1" : matchMedia("(prefers-color-scheme:dark)").matches);
+document.body.classList.toggle("dark", isDark(await getSettings()));
+chrome.storage.onChanged.addListener((c) => {
+  if (c.settings) document.body.classList.toggle("dark", isDark({ theme: "dark", ...c.settings.newValue }));
+});
 await refresh();
 render(true);

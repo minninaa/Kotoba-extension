@@ -179,35 +179,48 @@ async function call(op, m = {}) {
   if (r.err) throw new Error(r.err);
   return r.ok;
 }
-var DEFAULTS = { on: true, mode: "replace", showEs: true, furigana: true, romaji: false, colors: true, size: 100, sizeEs: 100, pos: 8, bg: 45, autoSigns: false, posTop: 78, liveSigns: true, autoListen: true, bgRate: "1", jimakuKey: "", hoverPause: true, model: "onnx-community/whisper-small" };
+var DEFAULTS = { on: true, mode: "replace", showEs: true, furigana: true, romaji: false, colors: true, size: 100, sizeEs: 100, pos: 8, bg: 45, autoSigns: false, posTop: 78, theme: "dark", liveSigns: true, autoListen: true, bgRate: "1", jimakuKey: "", hoverPause: true, model: "onnx-community/whisper-small" };
 var getSettings = async () => ({ ...DEFAULTS, ...(await chrome.storage.local.get("settings")).settings });
 var setSettings = async (p) => {
   const s = { ...await getSettings(), ...p };
   await chrome.storage.local.set({ settings: s });
   return s;
 };
-var CTRL = [
-  ["mode", "D\xF3nde va el japon\xE9s", [["replace", "Japon\xE9s arriba, espa\xF1ol abajo"], ["above", "Encima del subt\xEDtulo del sitio"]], "La primera opci\xF3n apaga sola la traducci\xF3n del sitio cuando el reproductor lo permite."],
-  ["size", "Tama\xF1o del japon\xE9s", [50, 250, 5, "%"]],
-  ["sizeEs", "Tama\xF1o del espa\xF1ol", [50, 250, 5, "%"]],
-  ["pos", "Altura en pantalla", [0, 88, 1, "%"], "Tambi\xE9n puedes arrastrar los subt\xEDtulos."],
-  ["bg", "Fondo oscuro", [0, 100, 5, "%"]],
-  ["showEs", "Mostrar espa\xF1ol"],
-  ["furigana", "Mostrar furigana"],
-  ["romaji", "Mostrar romaji"],
-  ["colors", "Subrayar por nivel JLPT"],
-  ["autoListen", "Escuchar el audio autom\xE1ticamente", void 0, "Si el video no trae subt\xEDtulos en japon\xE9s, lo transcribe solo: entero de antemano si el sitio lo permite, o mientras lo ves."],
-  ["bgRate", "Velocidad al transcribir sin mirar", [["1", "Normal (m\xE1s preciso)"], ["1.25", "1,25\xD7"], ["1.5", "1,5\xD7 (m\xE1s r\xE1pido, algo menos preciso)"]]],
-  ["jimakuKey", "Clave de Jimaku (subt\xEDtulos japoneses de anime)", "text", "Opcional. Crea una cuenta gratis en jimaku.cc y copia tu clave de API: as\xED los cap\xEDtulos de anime traen el japon\xE9s completo desde el inicio, tambi\xE9n en Crunchyroll."],
-  ["liveSigns", "Traducir carteles en vivo", void 0, "Lee la imagen cada uno o dos segundos mientras se reproduce. Desact\xEDvalo si el video va lento."],
-  ["hoverPause", "Pausar al pasar el mouse por una palabra"],
-  ["autoSigns", "Leer carteles al pausar"]
-];
+var isDark = (s) => s.theme === "dark" || s.theme === "auto" && matchMedia("(prefers-color-scheme:dark)").matches;
 var MODELS = [["onnx-community/whisper-base", "R\xE1pido (base)"], ["onnx-community/whisper-small", "Equilibrado (small)"], ["onnx-community/whisper-large-v3-turbo", "Preciso (large v3 turbo, pide buena GPU)"]];
-async function settingsPanel(root) {
+var GROUPS = [
+  ["Apariencia", [
+    ["theme", "Tema de Kotoba", [["dark", "Oscuro"], ["light", "Claro"], ["auto", "Igual que el sistema"]]],
+    ["size", "Tama\xF1o del japon\xE9s", [50, 250, 5, "%"]],
+    ["sizeEs", "Tama\xF1o del espa\xF1ol", [50, 250, 5, "%"]],
+    ["pos", "Altura en pantalla", [0, 88, 1, "%"], "Tambi\xE9n puedes arrastrar los subt\xEDtulos."],
+    ["bg", "Fondo oscuro detr\xE1s del texto", [0, 100, 5, "%"]]
+  ]],
+  ["Subt\xEDtulos", [
+    ["mode", "D\xF3nde va el japon\xE9s", [["replace", "Japon\xE9s arriba, espa\xF1ol abajo"], ["above", "Encima del subt\xEDtulo del sitio"]], "La primera opci\xF3n oculta sola la traducci\xF3n del sitio cuando el reproductor lo permite."],
+    ["showEs", "Mostrar espa\xF1ol"],
+    ["furigana", "Mostrar furigana"],
+    ["romaji", "Mostrar romaji"],
+    ["colors", "Subrayar por nivel JLPT"],
+    ["hoverPause", "Pausar al pasar el mouse por una palabra"]
+  ]],
+  ["Audio y voz", [
+    ["autoListen", "Escuchar el audio autom\xE1ticamente", void 0, "Si el video no trae subt\xEDtulos en japon\xE9s, lo transcribe solo: entero de antemano si el sitio lo permite, o mientras lo ves."],
+    ["model", "Modelo de voz", MODELS, "Se descarga una vez y funciona en tu equipo."],
+    ["bgRate", "Velocidad al transcribir sin mirar", [["1", "Normal (m\xE1s preciso)"], ["1.25", "1,25\xD7"], ["1.5", "1,5\xD7 (m\xE1s r\xE1pido, algo menos preciso)"]]]
+  ]],
+  ["Carteles", [
+    ["liveSigns", "Traducir carteles en vivo", void 0, "Lee la imagen cada uno o dos segundos mientras se reproduce. Desact\xEDvalo si el video va lento."],
+    ["autoSigns", "Leer carteles al pausar"]
+  ]],
+  ["Jimaku", [
+    ["jimakuKey", "Clave de Jimaku", "text", "Opcional. Crea una cuenta gratis en jimaku.cc y copia tu clave de API: los cap\xEDtulos de anime traen el japon\xE9s completo desde el inicio, tambi\xE9n en Crunchyroll."]
+  ]]
+];
+var control = (s, [k, label, kind, help]) => h`<label class="${kind === "text" || kind && typeof kind[0][0] === "string" ? "wide" : ""}"><span>${label}</span>${kind === "text" ? h`<input type="text" data-k="${k}" value="${s[k]}" autocomplete="off" spellcheck="false">` : !kind ? h`<input type="checkbox" data-k="${k}" ${raw(s[k] ? "checked" : "")}>` : typeof kind[0] === "number" ? h`<output>${s[k]}${kind[3]}</output><input type="range" data-k="${k}" min="${kind[0]}" max="${kind[1]}" step="${kind[2]}" value="${s[k]}">` : h`<select data-k="${k}">${kind.map(([v, t]) => h`<option value="${v}" ${raw(s[k] === v ? "selected" : "")}>${t}</option>`)}</select>`}${help ? h`<small>${help}</small>` : ""}</label>`;
+async function settingsPanel(root, only) {
   const s = await getSettings();
-  root.innerHTML = h`<div class="set">${CTRL.map(([k, label, kind, help]) => h`<label class="${kind === "text" || kind && typeof kind[0][0] === "string" ? "wide" : ""}"><span>${label}</span>${kind === "text" ? h`<input type="text" data-k="${k}" value="${s[k]}" autocomplete="off" spellcheck="false">` : !kind ? h`<input type="checkbox" data-k="${k}" ${raw(s[k] ? "checked" : "")}>` : typeof kind[0] === "number" ? h`<output>${s[k]}${kind[3]}</output><input type="range" data-k="${k}" min="${kind[0]}" max="${kind[1]}" step="${kind[2]}" value="${s[k]}">` : h`<select data-k="${k}">${kind.map(([v, t]) => h`<option value="${v}" ${raw(s[k] === v ? "selected" : "")}>${t}</option>`)}</select>`}${help ? h`<small>${help}</small>` : ""}</label>`)}
-    <label class="wide"><span>Modelo para escuchar el audio</span><select data-k="model">${MODELS.map(([v, t]) => h`<option value="${v}" ${raw(s.model === v ? "selected" : "")}>${t}</option>`)}</select><small>Se descarga una vez y funciona en tu equipo.</small></label></div>`;
+  root.innerHTML = h`${GROUPS.filter(([g]) => !only || g === only).map(([g, items]) => h`<section class="set">${only ? "" : h`<h5 class="grp">${g}</h5>`}${items.map((c) => control(s, c))}</section>`)}`;
   root.oninput = (e) => {
     const el = e.target, k = el.dataset.k;
     if (!k) return;
@@ -239,8 +252,10 @@ var shortcutsHelp = () => h`<div class="keys"><h3>Teclado</h3><table class="cj">
 
 // src/popup.js
 var $ = (s) => document.querySelector(s);
-var dark = matchMedia("(prefers-color-scheme:dark)").matches;
-document.body.classList.toggle("dark", dark);
+document.body.classList.toggle("dark", isDark(await getSettings()));
+chrome.storage.onChanged.addListener((c) => {
+  if (c.settings) document.body.classList.toggle("dark", isDark({ theme: "dark", ...c.settings.newValue }));
+});
 var [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 settingsPanel($("#set"));
 $("#keys").innerHTML = shortcutsHelp();
@@ -255,7 +270,7 @@ if (st?.prog) setTimeout(() => {
   $("#s").textContent = st.prog;
 });
 $("#s").textContent = st?.label ? st.src || "Sin texto en japon\xE9s todav\xEDa. Escucha el audio o carga un archivo desde el bot\xF3n \u3042 del reproductor." : "Abre un video o una canci\xF3n. Si la p\xE1gina ya estaba abierta al instalar, rec\xE1rgala. \xABLeer carteles\xBB sirve en cualquier p\xE1gina.";
-document.querySelector("[data-a=read]").textContent = st?.read ? "Salir del modo lectura" : "Leer esta p\xE1gina: clic en palabras";
+document.querySelector("[data-a=read]").textContent = st?.read ? "Salir del modo lectura" : "Modo lectura: clic en palabras";
 var site = await chrome.tabs.sendMessage(tab.id, { op: "site" }, { frameId: 0 }).catch(() => null);
 var sb = $("#site");
 if (site) {
@@ -276,10 +291,13 @@ sb.onclick = async () => {
 };
 var on = !!st?.asr;
 var lab = () => {
-  $("[data-a=listen]").textContent = on ? "Dejar de escuchar" : "Escuchar el audio en japon\xE9s";
+  $("[data-a=listen]").textContent = on ? "Dejar de escuchar" : "Escuchar el audio";
 };
 lab();
-document.querySelector(".a").onclick = async (e) => {
+document.querySelectorAll(".a").forEach((x) => {
+  x.onclick = (e) => act(e);
+});
+async function act(e) {
   const a = e.target.dataset.a;
   if (!a) return;
   try {
@@ -308,4 +326,4 @@ document.querySelector(".a").onclick = async (e) => {
   } catch (x) {
     $("#s").textContent = /establish connection|Receiving end/.test(x.message) ? "Recarga esta p\xE1gina para que Kotoba pueda trabajar en ella." : x.message;
   }
-};
+}

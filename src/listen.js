@@ -2,7 +2,8 @@
 import { segmenter } from './lib/audio.js';
 import { call } from './lib/ui.js';
 const $ = s => document.querySelector(s), tabId = +new URLSearchParams(location.search).get('tab');
-document.body.classList.toggle('dark', matchMedia('(prefers-color-scheme:dark)').matches);
+import { getSettings, isDark } from './lib/ui.js';
+document.body.classList.toggle('dark', isDark(await getSettings()));
 const toTab = m => chrome.tabs.sendMessage(tabId, { op: 'asr', ...m }).catch(() => {});
 let run = null, n = 0;
 chrome.runtime.onMessage.addListener(m => { if (m.op === 'asr' && m.state === 'loading') $('#st').textContent = m.progress != null ? `Descargando el modelo de voz (una sola vez): ${m.progress} % de ${m.mb} MB` : 'Preparando el modelo de voz…'; });

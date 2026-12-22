@@ -23,3 +23,9 @@
 **¿Puedo apagar Kotoba en un sitio?** Sí: icono de Kotoba → «Desactivar Kotoba en (sitio)», o panel あ → Acciones. Se recuerda por sitio y se vuelve a activar desde el mismo botón del icono.
 
 **En pantalla completa los subtítulos no responden al mouse (por ejemplo en Mac).** Algunos sitios ponen a pantalla completa solo el video, y el navegador no deja recibir clics encima. Sal con Esc y usa «Pantalla completa con Kotoba» en el panel あ: pone a pantalla completa todo el reproductor y los subtítulos sí responden.
+
+**¿Puedo usar lo transcrito como subtítulo o compartirlo?** Sí. Todo lo transcrito queda como subtítulo del capítulo. En la biblioteca, abre el capítulo → «Descargar subtítulos (.srt)» (solo japonés o japonés y español). Desde ahí, «Subir a Jimaku» lo comparte en la página del anime con tu clave (pide confirmación, porque queda público).
+
+**Jimaku dice que no tiene el capítulo.** Kotoba revisa todas las fichas del anime, los nombres de los archivos y los .zip. Si dice que nadie ha subido subtítulos, Jimaku no los tiene: usa la escucha del audio. Los .rar y .7z hay que descomprimirlos a mano y arrastrar el capítulo sobre el video.
+
+**¿Qué muestra el panel あ?** Arriba, el estado: video detectado, de dónde sale el japonés, Jimaku y la escucha del audio. Debajo, secciones de Subtítulos, Sincronía, Leer la pantalla, Estudiar y Pantalla y sitio, y los Ajustes plegados. El tema oscuro o claro se cambia en Ajustes → Apariencia.

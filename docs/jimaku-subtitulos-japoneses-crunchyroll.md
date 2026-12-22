@@ -33,3 +33,6 @@ Jimaku busca por el nombre que muestra Crunchyroll. Si el título es muy distint
 - Abre la **ventana de audio del sistema** (panel あ → «Estudiar el capítulo completo») para transcribir lo que se oye mientras lo ves.
 
 Jimaku permite unas 25 consultas por minuto por clave; Kotoba hace una o dos por capítulo.
+
+## Compartir tus subtítulos en Jimaku
+Si transcribiste un capítulo o corregiste sus subtítulos, puedes compartirlos: en la biblioteca, abre el capítulo → «Descargar subtítulos (.srt)» → «Subir a Jimaku». Kotoba pide confirmación y lo sube con tu clave a la ficha del anime. Si es una transcripción automática, el nombre del archivo lo indica («[Kotoba Whisper]»); revísala con ✎ antes de compartir y respeta las reglas de Jimaku.

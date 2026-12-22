@@ -1,10 +1,10 @@
 // Subtítulos, letras y carteles sobre el reproductor.
-import { h, esc } from './lib/html.js';
+import { h, esc, raw } from './lib/html.js';
 import { hasKana, isJa } from './lib/jp.js';
 import { segmenter } from './lib/audio.js';
 import { parseSubs, decodeSubs, cueAt, alignOffset } from './lib/subs.js';
 import { parseTitle, parseSong, videoLabel } from './lib/meta.js';
-import { call, getSettings, setSettings, settingsPanel, breakdown, wordCard, ruby, meaning, speak, clock, toggleFav, setStar, shortcutsHelp, BROWSER, DEFAULTS } from './lib/ui.js';
+import { isDark, call, getSettings, setSettings, settingsPanel, breakdown, wordCard, ruby, meaning, speak, clock, toggleFav, setStar, shortcutsHelp, BROWSER, DEFAULTS } from './lib/ui.js';
 import shared from './shared.css'; import css from './content.css';
 
 const TOP = window === window.top, YT = /(^|\.)youtube\.com$/.test(location.hostname) && location.hostname !== 'music.youtube.com';
@@ -96,12 +96,12 @@ async function identify() {
 const vidRecord = () => { const { tracks, ...v } = vid; return { ...v, pos: media?.time || 0, dur: media?.dur || 0 }; };
 
 async function load(v) {
-  stopAl(); loadedAt = Date.now(); fullState = ''; vid = v; nojaWarned = false; ja = []; es = []; heard = []; plain = null; jaOff = 0; esOf = new Map(); cur = null; curKey = ''; flash = null; src = ''; signs = []; hist = []; spPos = null; draw(); drawSigns();
+  stopAl(); loadedAt = Date.now(); fullState = ''; jimakuState = ''; jimakuId = null; alState = ''; vid = v; nojaWarned = false; ja = []; es = []; heard = []; plain = null; jaOff = 0; esOf = new Map(); cur = null; curKey = ''; flash = null; src = ''; signs = []; hist = []; spPos = null; draw(); drawSigns();
   if (panel === 'lines') openPanel('menu');
   const mine = () => vid?.id === v.id;
   heard = await call('heard', { id: v.id }).catch(() => []); if (!mine()) return;
   const c = await call('getCues', { id: v.id }).catch(() => null); if (!mine()) return;
-  if (c) { ja = c.ja || []; es = c.es || []; jaOff = c.off || 0; userOff = !!c.uoff; esSrc = c.esSrc || ''; plain = c.plain || null; src = c.src || 'Archivo guardado'; }
+  if (c) { jimakuId = c.jimakuId || null; ja = c.ja || []; es = c.es || []; jaOff = c.off || 0; userOff = !!c.uoff; esSrc = c.esSrc || ''; plain = c.plain || null; src = c.src || 'Archivo guardado'; }
   if (!ja.length && v.tracks?.length) {
     const J = v.tracks.filter(t => /^ja/.test(t.lang)).sort((a, b) => a.auto - b.auto)[0], E = v.tracks.find(t => /^es/.test(t.lang) && !t.auto);
     const [a, b] = [J && await yt('grab', J.url), E && await yt('grab', E.url)]; if (!mine()) return;
@@ -126,7 +126,7 @@ async function findLyrics(loud) {
     saveCues(); if (loud) openPanel('lines');
   } catch (e) { toast('No se pudo buscar la letra. ' + e.message); }
 }
-const saveCues = () => call('putCues', { id: vid.id, data: { ja, es, off: jaOff, uoff: userOff, esSrc, plain, src } }).catch(e => toast(e.message));
+const saveCues = () => call('putCues', { id: vid.id, data: { ja, es, off: jaOff, uoff: userOff, esSrc, plain, src, jimakuId } }).catch(e => toast(e.message));
 
 let siteSubs = new Set(), pendingSubs = [], lastSiteEs = null, userOff = false;
 async function onSubfile(url) {
@@ -177,13 +177,13 @@ function transcribeAll() { fullAsked = vid.id; call('transcribeFile', { url: med
 function autoListen() {
   if (al || alFailed === media.el || media.paused) return;
   let tr; try { tr = media.el.captureStream().getAudioTracks()[0]; } catch { alFailed = media.el; return alFail(); }
-  if (!tr) return;
+  if (!tr) { alState = 'el video todavía no entrega sonido'; return; }
   const el = media.el, ctx = new AudioContext({ sampleRate: 16000 }), proc = ctx.createScriptProcessor(4096, 1, 1), mute = ctx.createGain();
   mute.gain.value = 0; ctx.createMediaStreamSource(new MediaStream([tr])).connect(proc); proc.connect(mute); mute.connect(ctx.destination); ctx.resume();
   let pending = 0, last = media.time, heardFor = 0, loud = 0;
   const mk = () => segmenter(async (audio, from, to) => {
     if (pending >= 2) return; pending++;
-    try { const text = await call('asrChunk', { audio: Array.from(audio) }); if (text && media?.el === el) addHeard(from / 1000, to / 1000, text); } catch (e) { toast(e.message); } finally { pending--; }
+    try { const text = await call('asrChunk', { audio: Array.from(audio) }); if (text && media?.el === el) addHeard(from / 1000, to / 1000, text); } catch (e) { alState = 'error del modelo de voz: ' + e.message; toast(e.message); } finally { pending--; }
   }, 16000, () => el.currentTime * 1000);
   let seg = mk();
   proc.onaudioprocess = e => {
@@ -196,14 +196,14 @@ function autoListen() {
   al = { ctx, proc, el }; toast('Escuchando el audio del video. Cada frase aparece un momento después de oírse.');
 }
 function stopAl() { if (!al) return; al.proc.onaudioprocess = null; al.proc.disconnect(); al.ctx.close(); al = null; }
-function alFail() { toast('Este video está protegido y no puedo oírlo directamente. Pulsa Alt+A o «Escuchar el audio en japonés» en el icono: seguiré escuchando mientras la pestaña siga abierta.'); }
+function alFail() { alState = 'no puedo oír este video directamente (protegido o de otro servidor): usa la ventana de audio del sistema o Alt+A'; toast('Este video está protegido y no puedo oírlo directamente. Pulsa Alt+A o «Escuchar el audio en japonés» en el icono: seguiré escuchando mientras la pestaña siga abierta.'); }
 function onFull(m) {
   if (m.vid !== vid?.id) return;
   if (m.state === 'download') { prog = { label: 'Descargando el audio del capítulo…' }; fullState = 'Descargando el audio…'; toast('Descargando el audio del capítulo para transcribirlo entero…'); }
   else if (m.state === 'start') { prog = { label: `Transcribiendo el capítulo: 0 de ${m.total} frases`, pct: 0 }; fullState = `Transcribiendo 0 de ${m.total}`; toast(`Transcribiendo ${m.total} frases habladas en segundo plano. Puedes seguir viendo.`); }
   else if (m.state === 'progress') { prog = { label: `Transcribiendo el capítulo: ${m.done} de ${m.total} frases`, pct: m.done / m.total * 100 }; fullState = `Transcribiendo ${m.done} de ${m.total}`; if (m.line) addHeard(m.line.t, m.line.end, m.line.text); }
   else if (m.state === 'done') { prog = null; fullState = 'Capítulo completo transcrito'; toast('Capítulo completo transcrito: todas las frases y palabras ya están en tu biblioteca.'); }
-  else if (m.state === 'error') { prog = null; fullState = ''; fullFailed = vid.id; toast(m.error + ' Lo transcribo mientras lo ves.'); }
+  else if (m.state === 'error') { prog = null; fullState = ''; fullFailed = vid.id; alState = 'no se pudo descargar el audio; escucho mientras lo ves'; toast(m.error + ' Lo transcribo mientras lo ves.'); }
 }
 function startBg() {
   if (!media?.el) return toast('No encontré el video en esta página.');
@@ -218,19 +218,32 @@ function endBg(done) {
 async function findJimaku(loud) {
   const v = vid; jimakuTried = v.id;
   if (!S.jimakuKey) return loud && openPanel('jimaku');
-  prog = { label: 'Buscando subtítulos japoneses en Jimaku…' };
+  prog = { label: 'Buscando subtítulos japoneses en Jimaku…' }; jimakuState = `buscando «${v.series}», temporada ${v.season || 1}, capítulo ${v.episode}…`;
   try {
     const r = await call('jimaku', { key: S.jimakuKey.trim(), series: v.series, season: v.season, episode: v.episode });
     if (vid?.id !== v.id) return;
-    if (r.none) { if (loud) toast(r.none); return; }
+    if (r.id) { jimakuId = r.id; saveCues(); }
+    if (r.none) { jimakuState = r.none; if (loud) toast(r.none); return; }
     const c = parseSubs(r.text); if (!c.length) return loud && toast('El archivo de Jimaku vino vacío.');
-    ja = c; jaOff = 0; userOff = false; plain = null; src = 'Jimaku: ' + r.name; curKey = ''; autoAlign(); saveCues(); stopAl(); toast(`Cargué ${c.length} líneas en japonés desde Jimaku.`);
-  } catch (e) { if (loud) toast(e.message); } finally { prog = null; }
+    jimakuState = 'cargado: ' + r.name; ja = c; jaOff = 0; userOff = false; plain = null; src = 'Jimaku: ' + r.name; curKey = ''; autoAlign(); saveCues(); stopAl(); toast(`Cargué ${c.length} ${c.length === 1 ? 'línea' : 'líneas'} en japonés desde Jimaku.`);
+  } catch (e) { jimakuState = 'error: ' + e.message; if (loud) toast(e.message); } finally { prog = null; }
+}
+let jimakuState = '', alState = '', jimakuId = null;
+function statusRows() {
+  const listen = asr === 'on' ? ['escuchando con la ventana o Alt+A', 1] : al ? ['escuchando el video', 1] : fullState ? [fullState, 1]
+    : !S.autoListen ? ['apagada en los ajustes'] : alState ? [alState] : media?.paused ? ['esperando que des play con sonido'] : ['preparando…'];
+  return [
+    ['Video detectado', `${clock(media?.time)} de ${clock(media?.dur)}`, 1],
+    ['Japonés', src ? `${src.split(':')[0]} · ${(plain || ja).length} líneas` : heard.length ? `${heard.length} frases escuchadas` : 'todavía ninguno', !!(src || heard.length)],
+    ...(vid?.kind === 'anime' ? [['Jimaku', !S.jimakuKey ? 'falta tu clave' : jimakuState || 'sin buscar todavía', /^cargado/.test(jimakuState)]] : []),
+    ['Escucha del audio', ...listen],
+    ...(prog ? [['Ahora', prog.label, 1]] : []),
+  ];
 }
 function study() {
   if (ja.length || plain) { presaved = ''; preSave(); toast('Guardé todo el capítulo en tu biblioteca.'); return call('library', { hash: '#ver/' + encodeURIComponent(vid.id) }); }
-  if (direct()) return transcribeAll();
-  if (!al && media.el) { alFailed = null; autoListen(); }
+  if (direct() && fullFailed !== vid.id) return transcribeAll();
+  if (!al && media.el) { alFailed = null; alState = ''; autoListen(); }
   if (!al) openPanel('bg');
 }
 function preSave() { // guarda todas las líneas conocidas apenas se tienen, sin esperar a que se vean
@@ -356,7 +369,9 @@ async function tip(w) {
   const b = w.getBoundingClientRect(); const put = m => { $('.tips').innerHTML = `<div class="tip" style="left:${Math.max(150, Math.min(innerWidth - 150, b.left + b.width / 2))}px;top:${b.top - 6}px"><b>${esc(x.romaji)} · ${esc(x.pos)}</b>${esc(m)}</div>`; };
   put(x.es || '…'); if (!x.es) { const e = await call('word', { k: x.k }).catch(() => x); x.es = e.es; if (w.matches(':hover')) put(meaning(x.es ? x : e).split('; ').slice(0, 3).join('; ')); }
 }
+function theme() { $('.root')?.classList.toggle('dark', isDark(S)); }
 function draw() {
+  theme();
   const box = $('.subs');
   if (!cur || !S.on) { box.innerHTML = ''; return; }
   const ws = cur.words;
@@ -394,18 +409,20 @@ async function openPanel(kind, arg) {
   const frame = (title, body, tools = '') => { $('.pn').innerHTML = h`<section class="panel" aria-label="${title}"><header><strong>${title}</strong>${tools}${kind === 'help' ? '' : h`<button class="ico" data-a="help" aria-label="Ayuda y atajos de teclado" title="Ayuda y atajos">?</button>`}<button class="ico" data-a="close" aria-label="Cerrar">✕</button></header>${body}</section>`; place(lastNat); const p = $('.panel'); p.onclick = e => { const b = e.target.closest('[data-a],[data-word],[data-t],[data-fav],[data-say],[data-shot]'); if (b) act(b, arg); }; return p; };
   if (kind === 'help') return void frame('Ayuda y atajos', h`${shortcutsHelp()}<div class="acts"><button class="btn" data-a="lib">Guía completa en la biblioteca</button></div>`);
   if (kind === 'menu') {
-    const p = frame(vid ? videoLabel(vid) : 'Kotoba', h`<p style="margin:0 0 4px;color:var(--soft)">Video detectado: ${clock(media?.time)} de ${clock(media?.dur)}</p><p style="margin:0;color:var(--soft)">${src || fullState || (asr === 'on' || al ? 'Escuchando el audio' : 'Aún no hay texto en japonés para este contenido.')}</p>
-      ${ja.length ? h`<h4 style="margin-top:10px">Sincronía del japonés: <output class="off">${offLabel()}</output></h4>
-        <p style="margin:0 0 8px;color:var(--soft)">Español: ${siteEs() ? `subtítulos de ${location.hostname.replace(/^(www|static)\./, '')} (${es.length} líneas)` : 'traducción automática (no encontré los subtítulos en español del sitio)'}</p>
+    const song = vid?.kind === 'song', anime = vid?.kind === 'anime', site = SITE_HOST.replace(/^www\./, '');
+    const p = frame(vid ? videoLabel(vid) : 'Kotoba', h`<table class="st8">${statusRows().map(([k, v, ok]) => h`<tr><th scope="row">${k}</th><td class="${ok ? 'ok' : ''}">${v}</td></tr>`)}</table>
+      <h4>Subtítulos</h4>
+      <div class="acts"><button class="btn main" data-a="on">${S.on ? 'Ocultar subtítulos' : 'Mostrar subtítulos'}</button><button class="btn" data-a="lines">Ver todas las líneas</button>${song ? '' : h`<button class="btn" data-a="hard">${hard() ? 'Mostrar también el español' : 'El video ya trae español'}</button>`}</div>
+      <div class="acts">${anime ? h`<button class="btn" data-a="jimaku">${S.jimakuKey ? 'Buscar en Jimaku' : 'Agregar clave de Jimaku'}</button>` : ''}${song ? h`<button class="btn" data-a="lyrics">Buscar letra</button>` : ''}<button class="btn" data-a="file">Cargar ${song ? 'letra .lrc' : 'archivo de subtítulos'}</button></div>
+      ${ja.length ? h`<details class="sec" ${raw(userOff || !siteEs() ? 'open' : '')}><summary>Sincronía: <output class="off">${offLabel()}</output></summary>
+        <p style="margin:8px 0;color:var(--soft)">Español: ${siteEs() ? `subtítulos de ${location.hostname.replace(/^(www|static)\./, '')} (${es.length} líneas)` : 'traducción automática'}</p>
         <div class="acts"><button class="btn main" data-a="autosync">Sincronizar automáticamente</button><button class="btn" data-a="pick">Elegir la frase que se oye ahora</button></div>
-        <p style="margin:0 0 6px;color:var(--soft)">Ajuste fino: si el japonés aparece antes de que hablen, pulsa «Más tarde».</p>
-        <div class="acts">${[-5, -1, -0.5].map(d => h`<button class="btn" data-a="off" data-d="${d}">Más temprano ${String(-d).replace('.', ',')} s</button>`)}${[0.5, 1, 5].map(d => h`<button class="btn" data-a="off" data-d="${d}">Más tarde ${String(d).replace('.', ',')} s</button>`)}<button class="btn" data-a="off" data-d="0">Restablecer</button></div>` : ''}
-      ${vid?.kind !== 'song' ? h`<div class="acts"><button class="btn" data-a="hard">${hard() ? 'Mostrar también el español de Kotoba' : 'Este video ya trae español: solo japonés arriba'}</button></div>` : ''}
-      <h4>Acciones</h4>
-      <div class="acts">${media?.el ? h`<button class="btn" data-a="fs">${document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa con Kotoba'}</button>` : ''}<button class="btn" data-a="siteoff">Desactivar Kotoba en ${SITE_HOST.replace(/^www\./, '')}</button></div>
-      <div class="acts"><button class="btn" data-a="study">Estudiar el capítulo completo</button><button class="btn" data-a="on">${S.on ? 'Ocultar subtítulos' : 'Mostrar subtítulos'}</button>${media?.music ? '' : h`<button class="btn" data-a="signs">Leer carteles</button>`}<button class="btn" data-a="region">Leer una zona</button>${vid?.kind === 'anime' ? h`<button class="btn" data-a="jimaku">Subtítulos de Jimaku</button>` : ''}<button class="btn" data-a="file">Cargar ${vid?.kind === 'song' ? 'letra .lrc' : 'subtítulos'}</button>${vid?.kind === 'song' ? h`<button class="btn" data-a="lyrics">Buscar letra</button>` : ''}<button class="btn" data-a="lines">Ver todas las líneas</button><button class="btn" data-a="lib">Abrir biblioteca</button></div>
-
-      <h4>Ajustes de los subtítulos</h4><div class="st"></div>`);
+        <p style="margin:0 0 6px;color:var(--soft)">Si el japonés aparece antes de que hablen, pulsa «Más tarde».</p>
+        <div class="acts">${[-5, -1, -0.5].map(d => h`<button class="btn" data-a="off" data-d="${d}">−${String(-d).replace('.', ',')} s</button>`)}<button class="btn" data-a="off" data-d="0">0</button>${[0.5, 1, 5].map(d => h`<button class="btn" data-a="off" data-d="${d}">+${String(d).replace('.', ',')} s</button>`)}</div></details>` : ''}
+      ${media?.music ? '' : h`<h4>Leer la pantalla</h4><div class="acts"><button class="btn" data-a="signs">Leer carteles</button><button class="btn" data-a="region">Leer una zona</button></div>`}
+      <h4>Estudiar</h4><div class="acts"><button class="btn" data-a="study">${song ? 'Guardar la canción completa' : 'Estudiar el capítulo completo'}</button><button class="btn" data-a="lib">Abrir en la biblioteca</button></div>
+      <h4>Pantalla y sitio</h4><div class="acts">${media?.el ? h`<button class="btn" data-a="fs">${document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa con Kotoba'}</button>` : ''}<button class="btn" data-a="siteoff">Desactivar en ${site}</button></div>
+      <details class="sec"><summary>Ajustes</summary><div class="st"></div></details>`);
     settingsPanel(p.querySelector('.st'));
   } else if (kind === 'lines') {
     const listOf = L => h`<ul class="all">${L.map((c, i) => h`<li data-i="${i}"><button data-t="${i}"><small>${c.t != null ? clock(c.t + jaOff) : i + 1}</small><span lang="ja">${c.text}<small lang="es">${esOf.get(c.text) || c.es || ''}</small></span></button></li>`)}</ul>`;
@@ -422,7 +439,7 @@ async function openPanel(kind, arg) {
       <h4>3. Transcribir sin mirar</h4><p>Abre el icono de Kotoba en la barra de ${BROWSER} y pulsa «Transcribir el capítulo completo». El video vuelve al inicio y avanza en silencio mientras lo transcribo; puedes cambiar de pestaña. Una barra muestra el avance. ${BROWSER} exige pulsar el icono por seguridad: no se puede iniciar desde aquí.</p>`);
   } else if (kind === 'jimaku') {
     frame('Subtítulos de Jimaku', h`<p>Jimaku es un sitio gratuito con subtítulos japoneses de anime hechos por la comunidad. Necesitas una clave:</p><ol><li>Crea una cuenta en jimaku.cc.</li><li>En tu perfil, genera una clave de API y cópiala.</li><li>Pégala en «Clave de Jimaku», aquí abajo, y vuelve a pulsar «Subtítulos de Jimaku».</li></ol><div class="st"></div>`);
-    settingsPanel($('.panel .st'));
+    settingsPanel($('.panel .st'), 'Jimaku');
   } else if (kind === 'hw') {
     frame('El video sale en negro', h`<p>Este sitio protege el video y ${BROWSER} lo dibuja con la tarjeta gráfica, así que la captura sale negra y no puedo leer los carteles.</p>
       <p><strong>Para solucionarlo:</strong></p><ol><li>Pulsa el botón de abajo para abrir los ajustes del sistema de ${BROWSER}.</li><li>Desactiva «Usar aceleración por hardware cuando esté disponible».</li><li>Pulsa «Reiniciar» y vuelve a este video.</li></ol>

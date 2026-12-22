@@ -4,7 +4,8 @@ import { groupTokens, hasKanji, isJa, toHira, romaji, scriptOf } from './lib/jp.
 import { findGrammar } from './lib/grammar.js';
 import * as db from './lib/db.js';
 import { segmenter } from './lib/audio.js';
-import { decodeSubs } from './lib/subs.js';
+import { decodeSubs, episodeOf } from './lib/subs.js';
+import { unzipSync } from 'fflate';
 
 /* ---------- Diccionario ---------- */
 let D, K;
@@ -286,13 +287,36 @@ const ops = {
     if (!list.length && /[:：]/.test(series)) list = await ask(`entries/search?anime=true&query=${encodeURIComponent(series.split(/[:：]/)[0])}`);
     // Jimaku separa las temporadas en entradas distintas: se elige la que corresponde.
     const seasonOf = s => { const m = /(?:season|temporada)\s*(\d+)|(\d+)(?:st|nd|rd|th)\s*season|第\s*(\d+)\s*期|\s(\d)$|\s(II|III|IV)\b/i.exec(s); return m ? +(m[1] || m[2] || m[3] || m[4]) || { II: 2, III: 3, IV: 4 }[m[5].toUpperCase()] : 1; };
-    const entry = list.find(x => seasonOf([x.name, x.english_name, x.japanese_name].filter(Boolean).join(' ')) === (season || 1)) || list[0];
-    if (!entry) return { none: `Jimaku no tiene «${series}».` };
-    const files = (await ask(`entries/${entry.id}/files?episode=${episode}`)).filter(f => /\.(srt|vtt|ass|ssa)$/i.test(f.name));
-    const f = files.sort((a, b) => /\.srt$/i.test(b.name) - /\.srt$/i.test(a.name))[0];
-    if (!f) return { none: `Jimaku tiene «${entry.name}», pero no el capítulo ${episode}.` };
-    const buf = await (await fetch(f.url)).arrayBuffer();
-    return { name: `${entry.name}: ${f.name}`, text: decodeSubs(buf) };
+    if (!list.length) return { none: `Jimaku no tiene «${series}».` };
+    // Puede haber fichas duplicadas o vacías: se prueban las de la temporada correcta primero.
+    const want = season || 1, cands = [...list].sort((x, y) => (seasonOf([y.name, y.english_name, y.japanese_name].filter(Boolean).join(' ')) === want) - (seasonOf([x.name, x.english_name, x.japanese_name].filter(Boolean).join(' ')) === want)).slice(0, 6);
+    const SUB = /\.(srt|vtt|ass|ssa)$/i, best = fs => fs.sort((a, b) => /\.srt$/i.test(b.name) - /\.srt$/i.test(a.name))[0];
+    let total = 0, packed = false;
+    for (const entry of cands) {
+      let f = best((await ask(`entries/${entry.id}/files?episode=${episode}`)).filter(x => SUB.test(x.name)));
+      if (f) return { id: entry.id, name: `${entry.name}: ${f.name}`, text: decodeSubs(await (await fetch(f.url)).arrayBuffer()) };
+      const all = await ask(`entries/${entry.id}/files`); total += all.length; // Jimaku no siempre reconoce el número: se revisan los nombres
+      const subs = all.filter(x => SUB.test(x.name));
+      f = best(subs.filter(x => episodeOf(x.name) === episode)) || (subs.length === 1 && episode === 1 ? subs[0] : null);
+      if (f) return { id: entry.id, name: `${entry.name}: ${f.name}`, text: decodeSubs(await (await fetch(f.url)).arrayBuffer()) };
+      for (const z of all.filter(x => /\.zip$/i.test(x.name))) { // paquetes con todos los capítulos
+        const files = unzipSync(new Uint8Array(await (await fetch(z.url)).arrayBuffer()), { filter: x => SUB.test(x.name) });
+        const hit = Object.keys(files).filter(n => episodeOf(n.split('/').pop()) === episode).sort((a, b) => /\.srt$/i.test(b) - /\.srt$/i.test(a))[0];
+        if (hit) return { id: entry.id, name: `${entry.name}: ${hit.split('/').pop()}`, text: decodeSubs(files[hit].slice().buffer) };
+      }
+      packed ||= all.some(x => /\.(rar|7z)$/i.test(x.name));
+    }
+    const name = cands[0].name;
+    return { id: cands[0].id, none: packed ? `Jimaku tiene «${name}» solo en un archivo .rar o .7z, que no puedo abrir. Descárgalo desde jimaku.cc, descomprímelo y arrastra el capítulo ${episode} sobre el video.`
+      : !total ? `Jimaku tiene la ficha de «${name}», pero todavía nadie ha subido sus subtítulos. Mientras tanto, usa la escucha del audio con un servidor SUB.`
+      : `Jimaku tiene «${name}», pero no encontré el capítulo ${episode} entre sus ${total} archivos.` };
+  },
+  jimakuUpload: async ({ key, id, name, text }) => {
+    const form = new FormData(); form.append('file', new Blob([text], { type: 'application/x-subrip' }), name);
+    const r = await fetch(`https://jimaku.cc/api/entries/${id}/upload`, { method: 'POST', headers: { Authorization: key }, body: form });
+    if (r.ok) return true;
+    const why = await r.text().catch(() => '');
+    throw new Error(r.status === 401 ? 'La clave de Jimaku no es válida o no permite subir.' : r.status === 404 || r.status === 405 ? 'manual' : `Jimaku respondió con error ${r.status}${why ? ': ' + why.slice(0, 160) : ''}.`);
   },
   saveAll: async ({ video, lines }) => { for (const line of lines) await save({ video, line }); translateLines(video.id); return lines.length; },
   // shortcut: los contadores de palabras de la frase vieja no se descuentan; restar si llegan a molestar

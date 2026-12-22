@@ -593,7 +593,7 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
     if (r.err) throw new Error(r.err);
     return r.ok;
   }
-  var DEFAULTS = { on: true, mode: "replace", showEs: true, furigana: true, romaji: false, colors: true, size: 100, sizeEs: 100, pos: 8, bg: 45, autoSigns: false, posTop: 78, liveSigns: true, autoListen: true, bgRate: "1", jimakuKey: "", hoverPause: true, model: "onnx-community/whisper-small" };
+  var DEFAULTS = { on: true, mode: "replace", showEs: true, furigana: true, romaji: false, colors: true, size: 100, sizeEs: 100, pos: 8, bg: 45, autoSigns: false, posTop: 78, theme: "dark", liveSigns: true, autoListen: true, bgRate: "1", jimakuKey: "", hoverPause: true, model: "onnx-community/whisper-small" };
   var getSettings = async () => ({ ...DEFAULTS, ...(await chrome.storage.local.get("settings")).settings });
   var setSettings = async (p) => {
     const s = { ...await getSettings(), ...p };
@@ -668,28 +668,41 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
     if (v) u.voice = v;
     speechSynthesis.speak(u);
   }
-  var CTRL = [
-    ["mode", "D\xF3nde va el japon\xE9s", [["replace", "Japon\xE9s arriba, espa\xF1ol abajo"], ["above", "Encima del subt\xEDtulo del sitio"]], "La primera opci\xF3n apaga sola la traducci\xF3n del sitio cuando el reproductor lo permite."],
-    ["size", "Tama\xF1o del japon\xE9s", [50, 250, 5, "%"]],
-    ["sizeEs", "Tama\xF1o del espa\xF1ol", [50, 250, 5, "%"]],
-    ["pos", "Altura en pantalla", [0, 88, 1, "%"], "Tambi\xE9n puedes arrastrar los subt\xEDtulos."],
-    ["bg", "Fondo oscuro", [0, 100, 5, "%"]],
-    ["showEs", "Mostrar espa\xF1ol"],
-    ["furigana", "Mostrar furigana"],
-    ["romaji", "Mostrar romaji"],
-    ["colors", "Subrayar por nivel JLPT"],
-    ["autoListen", "Escuchar el audio autom\xE1ticamente", void 0, "Si el video no trae subt\xEDtulos en japon\xE9s, lo transcribe solo: entero de antemano si el sitio lo permite, o mientras lo ves."],
-    ["bgRate", "Velocidad al transcribir sin mirar", [["1", "Normal (m\xE1s preciso)"], ["1.25", "1,25\xD7"], ["1.5", "1,5\xD7 (m\xE1s r\xE1pido, algo menos preciso)"]]],
-    ["jimakuKey", "Clave de Jimaku (subt\xEDtulos japoneses de anime)", "text", "Opcional. Crea una cuenta gratis en jimaku.cc y copia tu clave de API: as\xED los cap\xEDtulos de anime traen el japon\xE9s completo desde el inicio, tambi\xE9n en Crunchyroll."],
-    ["liveSigns", "Traducir carteles en vivo", void 0, "Lee la imagen cada uno o dos segundos mientras se reproduce. Desact\xEDvalo si el video va lento."],
-    ["hoverPause", "Pausar al pasar el mouse por una palabra"],
-    ["autoSigns", "Leer carteles al pausar"]
-  ];
+  var isDark = (s) => s.theme === "dark" || s.theme === "auto" && matchMedia("(prefers-color-scheme:dark)").matches;
   var MODELS = [["onnx-community/whisper-base", "R\xE1pido (base)"], ["onnx-community/whisper-small", "Equilibrado (small)"], ["onnx-community/whisper-large-v3-turbo", "Preciso (large v3 turbo, pide buena GPU)"]];
-  async function settingsPanel(root2) {
+  var GROUPS = [
+    ["Apariencia", [
+      ["theme", "Tema de Kotoba", [["dark", "Oscuro"], ["light", "Claro"], ["auto", "Igual que el sistema"]]],
+      ["size", "Tama\xF1o del japon\xE9s", [50, 250, 5, "%"]],
+      ["sizeEs", "Tama\xF1o del espa\xF1ol", [50, 250, 5, "%"]],
+      ["pos", "Altura en pantalla", [0, 88, 1, "%"], "Tambi\xE9n puedes arrastrar los subt\xEDtulos."],
+      ["bg", "Fondo oscuro detr\xE1s del texto", [0, 100, 5, "%"]]
+    ]],
+    ["Subt\xEDtulos", [
+      ["mode", "D\xF3nde va el japon\xE9s", [["replace", "Japon\xE9s arriba, espa\xF1ol abajo"], ["above", "Encima del subt\xEDtulo del sitio"]], "La primera opci\xF3n oculta sola la traducci\xF3n del sitio cuando el reproductor lo permite."],
+      ["showEs", "Mostrar espa\xF1ol"],
+      ["furigana", "Mostrar furigana"],
+      ["romaji", "Mostrar romaji"],
+      ["colors", "Subrayar por nivel JLPT"],
+      ["hoverPause", "Pausar al pasar el mouse por una palabra"]
+    ]],
+    ["Audio y voz", [
+      ["autoListen", "Escuchar el audio autom\xE1ticamente", void 0, "Si el video no trae subt\xEDtulos en japon\xE9s, lo transcribe solo: entero de antemano si el sitio lo permite, o mientras lo ves."],
+      ["model", "Modelo de voz", MODELS, "Se descarga una vez y funciona en tu equipo."],
+      ["bgRate", "Velocidad al transcribir sin mirar", [["1", "Normal (m\xE1s preciso)"], ["1.25", "1,25\xD7"], ["1.5", "1,5\xD7 (m\xE1s r\xE1pido, algo menos preciso)"]]]
+    ]],
+    ["Carteles", [
+      ["liveSigns", "Traducir carteles en vivo", void 0, "Lee la imagen cada uno o dos segundos mientras se reproduce. Desact\xEDvalo si el video va lento."],
+      ["autoSigns", "Leer carteles al pausar"]
+    ]],
+    ["Jimaku", [
+      ["jimakuKey", "Clave de Jimaku", "text", "Opcional. Crea una cuenta gratis en jimaku.cc y copia tu clave de API: los cap\xEDtulos de anime traen el japon\xE9s completo desde el inicio, tambi\xE9n en Crunchyroll."]
+    ]]
+  ];
+  var control = (s, [k, label, kind, help]) => h`<label class="${kind === "text" || kind && typeof kind[0][0] === "string" ? "wide" : ""}"><span>${label}</span>${kind === "text" ? h`<input type="text" data-k="${k}" value="${s[k]}" autocomplete="off" spellcheck="false">` : !kind ? h`<input type="checkbox" data-k="${k}" ${raw(s[k] ? "checked" : "")}>` : typeof kind[0] === "number" ? h`<output>${s[k]}${kind[3]}</output><input type="range" data-k="${k}" min="${kind[0]}" max="${kind[1]}" step="${kind[2]}" value="${s[k]}">` : h`<select data-k="${k}">${kind.map(([v, t]) => h`<option value="${v}" ${raw(s[k] === v ? "selected" : "")}>${t}</option>`)}</select>`}${help ? h`<small>${help}</small>` : ""}</label>`;
+  async function settingsPanel(root2, only) {
     const s = await getSettings();
-    root2.innerHTML = h`<div class="set">${CTRL.map(([k, label, kind, help]) => h`<label class="${kind === "text" || kind && typeof kind[0][0] === "string" ? "wide" : ""}"><span>${label}</span>${kind === "text" ? h`<input type="text" data-k="${k}" value="${s[k]}" autocomplete="off" spellcheck="false">` : !kind ? h`<input type="checkbox" data-k="${k}" ${raw(s[k] ? "checked" : "")}>` : typeof kind[0] === "number" ? h`<output>${s[k]}${kind[3]}</output><input type="range" data-k="${k}" min="${kind[0]}" max="${kind[1]}" step="${kind[2]}" value="${s[k]}">` : h`<select data-k="${k}">${kind.map(([v, t]) => h`<option value="${v}" ${raw(s[k] === v ? "selected" : "")}>${t}</option>`)}</select>`}${help ? h`<small>${help}</small>` : ""}</label>`)}
-    <label class="wide"><span>Modelo para escuchar el audio</span><select data-k="model">${MODELS.map(([v, t]) => h`<option value="${v}" ${raw(s.model === v ? "selected" : "")}>${t}</option>`)}</select><small>Se descarga una vez y funciona en tu equipo.</small></label></div>`;
+    root2.innerHTML = h`${GROUPS.filter(([g]) => !only || g === only).map(([g, items]) => h`<section class="set">${only ? "" : h`<h5 class="grp">${g}</h5>`}${items.map((c) => control(s, c))}</section>`)}`;
     root2.oninput = (e) => {
       const el = e.target, k = el.dataset.k;
       if (!k) return;
@@ -725,10 +738,10 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
   <h3>Mouse</h3><table class="cj">${MOUSE.map(([k, t]) => h`<tr><th scope="row">${k}</th><td>${t}</td></tr>`)}</table></div>`;
 
   // src/shared.css
-  var shared_default = '/* Color por nivel: insignias como los c\xF3digos de l\xEDnea del metro de Tokio. */\n.kt{--n5:#6fae2e;--n4:#0095c8;--n3:#e0a800;--n2:#e8590c;--n1:#c2255c;--n0:#7b8794;--signal:#00875a;--ink:#16202a;--soft:#5b6875;--paper:#fff;--ground:#eceff1;--line:#d5dbe0;\n --ui:"Barlow","Segoe UI",system-ui,sans-serif;--ja:"Hiragino Sans","Yu Gothic UI","Yu Gothic","Noto Sans CJK JP","Noto Sans JP","Meiryo",sans-serif;font-family:var(--ui),var(--ja);color:var(--ink);line-height:1.45}\n.kt.dark{--ink:#eef2f5;--soft:#9fadb9;--paper:#1c252d;--ground:#12181d;--line:#33404b;--signal:#2fbf8a;--n5:#8fd14b;--n4:#3cc0ee;--n3:#ffd23f;--n2:#ff8a4c;--n1:#ff6b9a}\n.kt,.kt *{box-sizing:border-box}\n.kt [lang=ja],.kt ruby{font-family:var(--ja)}\n.kt rt{font-size:.5em;font-weight:400;opacity:.85;user-select:none}\n.kt button,.kt select,.kt input{font:inherit;color:inherit}\n.kt button{cursor:pointer}\n.kt :focus-visible{outline:3px solid var(--signal);outline-offset:2px}\n.kt .lv{display:inline-grid;place-items:center;min-width:27px;height:27px;border:3px solid var(--c,var(--n0));border-radius:6px;background:#fff;color:#16202a;font:700 11px/1 var(--ui);flex:none}\n.kt .lv.l5{--c:var(--n5)}.kt .lv.l4{--c:var(--n4)}.kt .lv.l3{--c:var(--n3)}.kt .lv.l2{--c:var(--n2)}.kt .lv.l1{--c:var(--n1)}\n.kt .btn{border:1px solid var(--line);background:var(--paper);border-radius:7px;padding:7px 12px;min-height:36px;font-weight:600}\n.kt .btn:hover{border-color:var(--signal)}\n.kt .btn.on,.kt .btn.main{background:var(--signal);border-color:var(--signal);color:#fff}\n.kt.dark .btn.on,.kt.dark .btn.main{color:#0b1510}\n.kt .ico{border:0;background:none;padding:4px;min-width:32px;min-height:32px;font-size:19px;line-height:1;color:var(--soft);border-radius:6px}\n.kt .ico:hover{color:var(--ink);background:var(--ground)}.kt .ico.on{color:#e0a800}\n.kt .bd-ja{font-size:25px;line-height:2;font-weight:600;margin:0}\n.kt .bd-es{font-size:18px;margin:2px 0 0}\n.kt .bd-ro{color:var(--soft);margin:0;font-size:14px}\n.kt .bd h3{font-size:15px;margin:22px 0 4px;font-weight:700}\n.kt .bd ul{list-style:none;margin:0;padding:0}\n.kt .bd li{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}\n.kt .bd li .w{font-size:19px;font-weight:600;line-height:1.7;text-align:left;border:0;background:none;padding:0}\n.kt .bd li button.w:hover{color:var(--signal)}\n.kt .bd li p{margin:0}.kt .bd small{color:var(--soft);font-size:13px}\n.kt .bd .conj{display:block;margin-top:3px}\n.kt .warn{border-left:4px solid var(--n3);padding:6px 10px;background:var(--ground);margin:8px 0;font-size:14px}\n.kt .set{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}\n.kt .set label{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;font-size:15px}\n.kt .set label small{grid-column:1/-1;color:var(--soft);font-size:13px}\n.kt .set input[type=range]{margin:2px 0;min-width:0;grid-column:1/-1;width:100%;accent-color:var(--signal)}\n.kt .set input[type=checkbox]{width:20px;height:20px;accent-color:var(--signal)}\n.kt .set input[type=text]{background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:7px;width:100%}\n.kt .set select{background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:7px;max-width:100%}\n.kt .set .wide{grid-template-columns:1fr}\n.kt .bd li.part{grid-template-columns:clamp(74px,26%,140px) minmax(0,1fr) auto}\n.kt .bd .pt{border:0;background:none;padding:0 1px;font:inherit;line-height:inherit;border-radius:4px}.kt .bd .pt:hover{background:var(--ground);color:var(--signal)}\n.kt .bd .side{display:flex;align-items:center;gap:2px}\n.kt .bd .steps{display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 7px;margin:7px 0 2px}.kt .bd .steps span{display:grid}.kt .bd .steps b{font-size:16px}.kt .bd .steps i{font-style:normal;color:var(--soft)}\n.kt .bd .tense{font-size:14px;margin-top:5px;padding-left:9px;border-left:3px solid var(--signal)}\n.kt .chars{display:flex;flex-wrap:wrap;gap:8px}.kt .ch{display:grid;justify-items:center;min-width:56px;border:1px solid var(--line);border-radius:8px;background:var(--paper);padding:6px 10px}.kt .ch b{font-size:26px;line-height:1.3}.kt .ch small{color:var(--soft);font-size:12px}.kt .ch:hover{border-color:var(--signal)}\n.kt kbd{display:inline-block;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;font:600 13px var(--ui);background:var(--ground);white-space:nowrap}.kt .keys .cj td{font-weight:400}.kt .keys .cj th{color:var(--ink);font-weight:600;padding-right:12px;width:45%}.kt .keys h3{font-size:15px;margin:16px 0 4px}\n.kt .cj{width:100%;border-collapse:collapse;font-size:15px}.kt .cj th{font-weight:400;color:var(--soft);text-align:left}.kt .cj td{font-weight:600}.kt .cj th,.kt .cj td{border-top:1px solid var(--line);padding:7px 6px 7px 0}\n';
+  var shared_default = '/* Color por nivel: insignias como los c\xF3digos de l\xEDnea del metro de Tokio. */\n.kt{--n5:#6fae2e;--n4:#0095c8;--n3:#e0a800;--n2:#e8590c;--n1:#c2255c;--n0:#7b8794;--signal:#00875a;--ink:#16202a;--soft:#5b6875;--paper:#fff;--ground:#eceff1;--line:#d5dbe0;\n --ui:"Barlow","Segoe UI",system-ui,sans-serif;--ja:"Hiragino Sans","Yu Gothic UI","Yu Gothic","Noto Sans CJK JP","Noto Sans JP","Meiryo",sans-serif;font-family:var(--ui),var(--ja);color:var(--ink);line-height:1.45}\n.kt.dark{--ink:#eef2f5;--soft:#9fadb9;--paper:#1c252d;--ground:#12181d;--line:#33404b;--signal:#2fbf8a;--n5:#8fd14b;--n4:#3cc0ee;--n3:#ffd23f;--n2:#ff8a4c;--n1:#ff6b9a}\n.kt,.kt *{box-sizing:border-box}\n.kt [lang=ja],.kt ruby{font-family:var(--ja)}\n.kt rt{font-size:.5em;font-weight:400;opacity:.85;user-select:none}\n.kt button,.kt select,.kt input{font:inherit;color:inherit}\n.kt button{cursor:pointer}\n.kt :focus-visible{outline:3px solid var(--signal);outline-offset:2px}\n.kt .lv{display:inline-grid;place-items:center;min-width:27px;height:27px;border:3px solid var(--c,var(--n0));border-radius:6px;background:#fff;color:#16202a;font:700 11px/1 var(--ui);flex:none}\n.kt .lv.l5{--c:var(--n5)}.kt .lv.l4{--c:var(--n4)}.kt .lv.l3{--c:var(--n3)}.kt .lv.l2{--c:var(--n2)}.kt .lv.l1{--c:var(--n1)}\n.kt .btn{border:1px solid var(--line);background:var(--paper);border-radius:7px;padding:7px 12px;min-height:36px;font-weight:600}\n.kt .btn:hover{border-color:var(--signal)}\n.kt .btn.on,.kt .btn.main{background:var(--signal);border-color:var(--signal);color:#fff}\n.kt.dark .btn.on,.kt.dark .btn.main{color:#0b1510}\n.kt .ico{border:0;background:none;padding:4px;min-width:32px;min-height:32px;font-size:19px;line-height:1;color:var(--soft);border-radius:6px}\n.kt .ico:hover{color:var(--ink);background:var(--ground)}.kt .ico.on{color:#e0a800}\n.kt .bd-ja{font-size:25px;line-height:2;font-weight:600;margin:0}\n.kt .bd-es{font-size:18px;margin:2px 0 0}\n.kt .bd-ro{color:var(--soft);margin:0;font-size:14px}\n.kt .bd h3{font-size:15px;margin:22px 0 4px;font-weight:700}\n.kt .bd ul{list-style:none;margin:0;padding:0}\n.kt .bd li{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}\n.kt .bd li .w{font-size:19px;font-weight:600;line-height:1.7;text-align:left;border:0;background:none;padding:0}\n.kt .bd li button.w:hover{color:var(--signal)}\n.kt .bd li p{margin:0}.kt .bd small{color:var(--soft);font-size:13px}\n.kt .bd .conj{display:block;margin-top:3px}\n.kt .warn{border-left:4px solid var(--n3);padding:6px 10px;background:var(--ground);margin:8px 0;font-size:14px}\n.kt .set{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}\n.kt .set label{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;font-size:15px}\n.kt .set label small{grid-column:1/-1;color:var(--soft);font-size:13px}\n.kt .set input[type=range]{margin:2px 0;min-width:0;grid-column:1/-1;width:100%;accent-color:var(--signal)}\n.kt .set input[type=checkbox]{width:20px;height:20px;accent-color:var(--signal)}\n.kt .set input[type=text]{background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:7px;width:100%}\n.kt .set select{background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:7px;max-width:100%}\n.kt .set .wide{grid-template-columns:1fr}\n.kt .bd li.part{grid-template-columns:clamp(74px,26%,140px) minmax(0,1fr) auto}\n.kt .bd .pt{border:0;background:none;padding:0 1px;font:inherit;line-height:inherit;border-radius:4px}.kt .bd .pt:hover{background:var(--ground);color:var(--signal)}\n.kt .bd .side{display:flex;align-items:center;gap:2px}\n.kt .bd .steps{display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 7px;margin:7px 0 2px}.kt .bd .steps span{display:grid}.kt .bd .steps b{font-size:16px}.kt .bd .steps i{font-style:normal;color:var(--soft)}\n.kt .bd .tense{font-size:14px;margin-top:5px;padding-left:9px;border-left:3px solid var(--signal)}\n.kt .chars{display:flex;flex-wrap:wrap;gap:8px}.kt .ch{display:grid;justify-items:center;min-width:56px;border:1px solid var(--line);border-radius:8px;background:var(--paper);padding:6px 10px}.kt .ch b{font-size:26px;line-height:1.3}.kt .ch small{color:var(--soft);font-size:12px}.kt .ch:hover{border-color:var(--signal)}\n.kt kbd{display:inline-block;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;font:600 13px var(--ui);background:var(--ground);white-space:nowrap}.kt .keys .cj td{font-weight:400}.kt .keys .cj th{color:var(--ink);font-weight:600;padding-right:12px;width:45%}.kt .keys h3{font-size:15px;margin:16px 0 4px}\n.kt .cj{width:100%;border-collapse:collapse;font-size:15px}.kt .cj th{font-weight:400;color:var(--soft);text-align:left}.kt .cj td{font-weight:600}.kt .cj th,.kt .cj td{border-top:1px solid var(--line);padding:7px 6px 7px 0}\n.kt .grp{margin:18px 0 2px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}.kt .set+.set{margin-top:6px}\n.kt details.sec{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}.kt details.sec>summary{cursor:pointer;font-weight:700;font-size:15px;list-style-position:inside}\n';
 
   // src/content.css
-  var content_default = ":host{all:initial}\n.root{position:fixed;inset:0;pointer-events:none;z-index:1}\n.subs{position:absolute;left:0;width:100%;text-align:center;padding:0 4%;color:#fff;line-height:1.35;font-weight:600}\n.box{display:inline-block;max-width:100%;pointer-events:auto;border-radius:.3em;padding:.08em .5em .16em;background:rgba(8,12,16,var(--bg));cursor:grab;touch-action:none;text-shadow:0 0 3px #000,0 1px 4px #000,0 0 1px #000}\n.box:active{cursor:grabbing}\n.ja{font-size:var(--fs);font-family:var(--ja);line-height:1.75;margin:0}.ja.plain{line-height:1.4}\n.ro{font-size:calc(var(--fs)*.45);margin:0;font-weight:500;opacity:.9}\n.es{font-size:var(--fs2);margin:0;font-weight:600}\n.w{cursor:pointer;border-radius:.15em;border-bottom:.09em solid transparent}\n.w:hover{background:rgba(255,255,255,.28)}\n.colors .l5{border-color:#8fd14b}.colors .l4{border-color:#3cc0ee}.colors .l3{border-color:#ffd23f}.colors .l2{border-color:#ff8a4c}.colors .l1{border-color:#ff6b9a}\n.tip{position:absolute;transform:translate(-50%,-100%);background:#16202a;color:#fff;border:1px solid #44525e;border-radius:8px;padding:7px 11px;font-size:15px;max-width:280px;text-align:center}\n.tip b{display:block;font-size:13px;font-weight:500;color:#b7c3cd}\n.kt .fab{top:-99px;position:absolute;pointer-events:auto;width:42px;height:42px;border:3px solid #fff;border-radius:9px;background:#00875a;color:#fff;font:700 19px/1 var(--ja);opacity:0;transition:opacity .2s}\n.root.awake .fab,.kt .fab:focus-visible,.kt .fab[aria-expanded=true]{opacity:1}\n.panel{position:absolute;pointer-events:auto;width:min(390px,94%);overflow:auto;background:var(--paper);color:var(--ink);border-radius:10px;box-shadow:0 8px 40px rgba(0,0,0,.5);padding:14px 18px 20px;font-size:15px}\n.panel header{display:flex;align-items:center;gap:4px;position:sticky;top:-14px;background:var(--paper);margin:-14px -18px 8px;padding:9px 12px 9px 18px;border-bottom:1px solid var(--line);z-index:1}\n.panel header strong{flex:1;font-size:15px}\n.acts{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 18px}\n.panel h4{margin:20px 0 10px;font-size:15px}\n.all{list-style:none;margin:0;padding:0}.all button{display:grid;grid-template-columns:44px 1fr;gap:10px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:9px 4px}\n.all button:hover{background:var(--ground)}.all .now button{background:var(--ground);box-shadow:inset 4px 0 var(--signal)}.all small{color:var(--soft)}.all span small{display:block}\n.toast{position:absolute;left:50%;transform:translateX(-50%);background:#16202a;color:#fff;border-radius:8px;padding:10px 16px;font-size:15px;max-width:80%;pointer-events:auto;border:1px solid #44525e}\n.sign{position:absolute;border:2px solid #2fbf8a;border-radius:4px;pointer-events:auto;cursor:pointer;background:none;padding:0}\n.sign:hover{background:rgba(47,191,138,.2)}\n.kt .lab{position:absolute;pointer-events:auto;cursor:pointer;background:#fff;color:#16202a;border:0;border-radius:6px;padding:3px 9px 4px;font:600 15px/1.25 var(--ui);box-shadow:0 2px 10px rgba(0,0,0,.45);text-align:left;max-width:300px;width:max-content}\n.lab small{display:block;font-size:12px;font-weight:600;color:#00704b}\n\n.pick{position:absolute;inset:0;pointer-events:auto;cursor:crosshair;background:rgba(8,12,16,.3);outline:0}\n.pick p{position:absolute;left:50%;top:16px;transform:translateX(-50%);margin:0;background:#16202a;color:#fff;border-radius:8px;padding:9px 15px;font:600 15px var(--ui)}\n.pick i{display:none;position:absolute;border:2px dashed #2fbf8a;background:rgba(47,191,138,.18)}\n.kt .selb{position:absolute;pointer-events:auto;border:0;border-radius:7px;background:#00875a;color:#fff;padding:7px 12px;font:600 14px var(--ui);box-shadow:0 3px 12px rgba(0,0,0,.35)}\n.fix textarea{width:100%;font:20px var(--ja);border:1px solid var(--line);border-radius:7px;padding:8px;background:var(--ground);color:var(--ink);margin-top:5px}\n.fix label{display:block;font-weight:600;margin-top:8px}\n\n.prog{position:absolute;height:26px;background:rgba(8,12,16,.85);color:#fff;font:600 13px/26px var(--ui);overflow:hidden;pointer-events:none}\n.prog span{position:relative;z-index:1;padding:0 12px}\n.prog i{position:absolute;left:0;top:0;bottom:0;background:#00875a;transition:width .3s}\n.prog.busy i{width:30%!important;animation:kslide 1.4s ease-in-out infinite}\n@keyframes kslide{from{left:-30%}to{left:100%}}\n.drop{border:2px dashed var(--line);border-radius:9px;padding:18px;text-align:center;color:var(--soft);margin:12px 0;cursor:text}.drop:focus{border-color:var(--signal);color:var(--ink);outline:0}\n.pic{position:relative;margin:10px 0}.pic img{width:100%;display:block;border-radius:6px}.hit{position:absolute;border:2px solid #00875a;background:rgba(0,135,90,.12);border-radius:3px;padding:0}.hit:hover{background:rgba(0,135,90,.3)}\n@media (prefers-reduced-motion:reduce){.fab{transition:none}.prog.busy i{animation:none;width:100%!important;opacity:.5}}\n";
+  var content_default = ":host{all:initial}\n.root{position:fixed;inset:0;pointer-events:none;z-index:1}\n.subs{position:absolute;left:0;width:100%;text-align:center;padding:0 4%;color:#fff;line-height:1.35;font-weight:600}\n.box{display:inline-block;max-width:100%;pointer-events:auto;border-radius:.3em;padding:.08em .5em .16em;background:rgba(8,12,16,var(--bg));cursor:grab;touch-action:none;text-shadow:0 0 3px #000,0 1px 4px #000,0 0 1px #000}\n.box:active{cursor:grabbing}\n.ja{font-size:var(--fs);font-family:var(--ja);line-height:1.75;margin:0}.ja.plain{line-height:1.4}\n.ro{font-size:calc(var(--fs)*.45);margin:0;font-weight:500;opacity:.9}\n.es{font-size:var(--fs2);margin:0;font-weight:600}\n.w{cursor:pointer;border-radius:.15em;border-bottom:.09em solid transparent}\n.w:hover{background:rgba(255,255,255,.28)}\n.colors .l5{border-color:#8fd14b}.colors .l4{border-color:#3cc0ee}.colors .l3{border-color:#ffd23f}.colors .l2{border-color:#ff8a4c}.colors .l1{border-color:#ff6b9a}\n.tip{position:absolute;transform:translate(-50%,-100%);background:#16202a;color:#fff;border:1px solid #44525e;border-radius:8px;padding:7px 11px;font-size:15px;max-width:280px;text-align:center}\n.tip b{display:block;font-size:13px;font-weight:500;color:#b7c3cd}\n.kt .fab{top:-99px;position:absolute;pointer-events:auto;width:42px;height:42px;border:3px solid #fff;border-radius:9px;background:#00875a;color:#fff;font:700 19px/1 var(--ja);opacity:0;transition:opacity .2s}\n.root.awake .fab,.kt .fab:focus-visible,.kt .fab[aria-expanded=true]{opacity:1}\n.panel{position:absolute;pointer-events:auto;width:min(390px,94%);overflow:auto;background:var(--paper);color:var(--ink);border-radius:10px;box-shadow:0 8px 40px rgba(0,0,0,.5);padding:14px 18px 20px;font-size:15px}\n.panel header{display:flex;align-items:center;gap:4px;position:sticky;top:-14px;background:var(--paper);margin:-14px -18px 8px;padding:9px 12px 9px 18px;border-bottom:1px solid var(--line);z-index:1}\n.panel header strong{flex:1;font-size:15px}\n.acts{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 18px}\n.panel h4{margin:20px 0 10px;font-size:15px}\n.all{list-style:none;margin:0;padding:0}.all button{display:grid;grid-template-columns:44px 1fr;gap:10px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:9px 4px}\n.all button:hover{background:var(--ground)}.all .now button{background:var(--ground);box-shadow:inset 4px 0 var(--signal)}.all small{color:var(--soft)}.all span small{display:block}\n.toast{position:absolute;left:50%;transform:translateX(-50%);background:#16202a;color:#fff;border-radius:8px;padding:10px 16px;font-size:15px;max-width:80%;pointer-events:auto;border:1px solid #44525e}\n.sign{position:absolute;border:2px solid #2fbf8a;border-radius:4px;pointer-events:auto;cursor:pointer;background:none;padding:0}\n.sign:hover{background:rgba(47,191,138,.2)}\n.kt .lab{position:absolute;pointer-events:auto;cursor:pointer;background:#fff;color:#16202a;border:0;border-radius:6px;padding:3px 9px 4px;font:600 15px/1.25 var(--ui);box-shadow:0 2px 10px rgba(0,0,0,.45);text-align:left;max-width:300px;width:max-content}\n.lab small{display:block;font-size:12px;font-weight:600;color:#00704b}\n\n.st8{width:100%;border-collapse:collapse;font-size:14px;margin:0 0 6px}.st8 th{font-weight:600;text-align:left;color:var(--soft);padding:3px 10px 3px 0;white-space:nowrap;vertical-align:top}.st8 td{padding:3px 0}.st8 td.ok{color:var(--signal)}\n.pick{position:absolute;inset:0;pointer-events:auto;cursor:crosshair;background:rgba(8,12,16,.3);outline:0}\n.pick p{position:absolute;left:50%;top:16px;transform:translateX(-50%);margin:0;background:#16202a;color:#fff;border-radius:8px;padding:9px 15px;font:600 15px var(--ui)}\n.pick i{display:none;position:absolute;border:2px dashed #2fbf8a;background:rgba(47,191,138,.18)}\n.kt .selb{position:absolute;pointer-events:auto;border:0;border-radius:7px;background:#00875a;color:#fff;padding:7px 12px;font:600 14px var(--ui);box-shadow:0 3px 12px rgba(0,0,0,.35)}\n.fix textarea{width:100%;font:20px var(--ja);border:1px solid var(--line);border-radius:7px;padding:8px;background:var(--ground);color:var(--ink);margin-top:5px}\n.fix label{display:block;font-weight:600;margin-top:8px}\n\n.prog{position:absolute;height:26px;background:rgba(8,12,16,.85);color:#fff;font:600 13px/26px var(--ui);overflow:hidden;pointer-events:none}\n.prog span{position:relative;z-index:1;padding:0 12px}\n.prog i{position:absolute;left:0;top:0;bottom:0;background:#00875a;transition:width .3s}\n.prog.busy i{width:30%!important;animation:kslide 1.4s ease-in-out infinite}\n@keyframes kslide{from{left:-30%}to{left:100%}}\n.drop{border:2px dashed var(--line);border-radius:9px;padding:18px;text-align:center;color:var(--soft);margin:12px 0;cursor:text}.drop:focus{border-color:var(--signal);color:var(--ink);outline:0}\n.pic{position:relative;margin:10px 0}.pic img{width:100%;display:block;border-radius:6px}.hit{position:absolute;border:2px solid #00875a;background:rgba(0,135,90,.12);border-radius:3px;padding:0}.hit:hover{background:rgba(0,135,90,.3)}\n@media (prefers-reduced-motion:reduce){.fab{transition:none}.prog.busy i{animation:none;width:100%!important;opacity:.5}}\n";
 
   // src/content.js
   var TOP = window === window.top;
@@ -893,6 +906,9 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
     stopAl();
     loadedAt = Date.now();
     fullState = "";
+    jimakuState = "";
+    jimakuId = null;
+    alState = "";
     vid = v;
     nojaWarned = false;
     ja = [];
@@ -917,6 +933,7 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
     const c = await call("getCues", { id: v.id }).catch(() => null);
     if (!mine()) return;
     if (c) {
+      jimakuId = c.jimakuId || null;
       ja = c.ja || [];
       es = c.es || [];
       jaOff = c.off || 0;
@@ -966,7 +983,7 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
       toast("No se pudo buscar la letra. " + e.message);
     }
   }
-  var saveCues = () => call("putCues", { id: vid.id, data: { ja, es, off: jaOff, uoff: userOff, esSrc, plain, src } }).catch((e) => toast(e.message));
+  var saveCues = () => call("putCues", { id: vid.id, data: { ja, es, off: jaOff, uoff: userOff, esSrc, plain, src, jimakuId } }).catch((e) => toast(e.message));
   var siteSubs = /* @__PURE__ */ new Set();
   var pendingSubs = [];
   var lastSiteEs = null;
@@ -1065,7 +1082,10 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
       alFailed = media.el;
       return alFail();
     }
-    if (!tr) return;
+    if (!tr) {
+      alState = "el video todav\xEDa no entrega sonido";
+      return;
+    }
     const el = media.el, ctx = new AudioContext({ sampleRate: 16e3 }), proc = ctx.createScriptProcessor(4096, 1, 1), mute = ctx.createGain();
     mute.gain.value = 0;
     ctx.createMediaStreamSource(new MediaStream([tr])).connect(proc);
@@ -1080,6 +1100,7 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
         const text = await call("asrChunk", { audio: Array.from(audio) });
         if (text && media?.el === el) addHeard(from / 1e3, to / 1e3, text);
       } catch (e) {
+        alState = "error del modelo de voz: " + e.message;
         toast(e.message);
       } finally {
         pending--;
@@ -1114,6 +1135,7 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
     al = null;
   }
   function alFail() {
+    alState = "no puedo o\xEDr este video directamente (protegido o de otro servidor): usa la ventana de audio del sistema o Alt+A";
     toast("Este video est\xE1 protegido y no puedo o\xEDrlo directamente. Pulsa Alt+A o \xABEscuchar el audio en japon\xE9s\xBB en el icono: seguir\xE9 escuchando mientras la pesta\xF1a siga abierta.");
   }
   function onFull(m) {
@@ -1138,6 +1160,7 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
       prog = null;
       fullState = "";
       fullFailed = vid.id;
+      alState = "no se pudo descargar el audio; escucho mientras lo ves";
       toast(m.error + " Lo transcribo mientras lo ves.");
     }
   }
@@ -1167,15 +1190,22 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
     jimakuTried = v.id;
     if (!S.jimakuKey) return loud && openPanel("jimaku");
     prog = { label: "Buscando subt\xEDtulos japoneses en Jimaku\u2026" };
+    jimakuState = `buscando \xAB${v.series}\xBB, temporada ${v.season || 1}, cap\xEDtulo ${v.episode}\u2026`;
     try {
       const r = await call("jimaku", { key: S.jimakuKey.trim(), series: v.series, season: v.season, episode: v.episode });
       if (vid?.id !== v.id) return;
+      if (r.id) {
+        jimakuId = r.id;
+        saveCues();
+      }
       if (r.none) {
+        jimakuState = r.none;
         if (loud) toast(r.none);
         return;
       }
       const c = parseSubs(r.text);
       if (!c.length) return loud && toast("El archivo de Jimaku vino vac\xEDo.");
+      jimakuState = "cargado: " + r.name;
       ja = c;
       jaOff = 0;
       userOff = false;
@@ -1185,12 +1215,26 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
       autoAlign();
       saveCues();
       stopAl();
-      toast(`Cargu\xE9 ${c.length} l\xEDneas en japon\xE9s desde Jimaku.`);
+      toast(`Cargu\xE9 ${c.length} ${c.length === 1 ? "l\xEDnea" : "l\xEDneas"} en japon\xE9s desde Jimaku.`);
     } catch (e) {
+      jimakuState = "error: " + e.message;
       if (loud) toast(e.message);
     } finally {
       prog = null;
     }
+  }
+  var jimakuState = "";
+  var alState = "";
+  var jimakuId = null;
+  function statusRows() {
+    const listen = asr === "on" ? ["escuchando con la ventana o Alt+A", 1] : al ? ["escuchando el video", 1] : fullState ? [fullState, 1] : !S.autoListen ? ["apagada en los ajustes"] : alState ? [alState] : media?.paused ? ["esperando que des play con sonido"] : ["preparando\u2026"];
+    return [
+      ["Video detectado", `${clock(media?.time)} de ${clock(media?.dur)}`, 1],
+      ["Japon\xE9s", src ? `${src.split(":")[0]} \xB7 ${(plain || ja).length} l\xEDneas` : heard.length ? `${heard.length} frases escuchadas` : "todav\xEDa ninguno", !!(src || heard.length)],
+      ...vid?.kind === "anime" ? [["Jimaku", !S.jimakuKey ? "falta tu clave" : jimakuState || "sin buscar todav\xEDa", /^cargado/.test(jimakuState)]] : [],
+      ["Escucha del audio", ...listen],
+      ...prog ? [["Ahora", prog.label, 1]] : []
+    ];
   }
   function study() {
     if (ja.length || plain) {
@@ -1199,9 +1243,10 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
       toast("Guard\xE9 todo el cap\xEDtulo en tu biblioteca.");
       return call("library", { hash: "#ver/" + encodeURIComponent(vid.id) });
     }
-    if (direct()) return transcribeAll();
+    if (direct() && fullFailed !== vid.id) return transcribeAll();
     if (!al && media.el) {
       alFailed = null;
+      alState = "";
       autoListen();
     }
     if (!al) openPanel("bg");
@@ -1470,7 +1515,11 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
       if (w.matches(":hover")) put(meaning(x.es ? x : e).split("; ").slice(0, 3).join("; "));
     }
   }
+  function theme() {
+    $(".root")?.classList.toggle("dark", isDark(S));
+  }
   function draw() {
+    theme();
     const box = $(".subs");
     if (!cur || !S.on) {
       box.innerHTML = "";
@@ -1561,18 +1610,20 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
     };
     if (kind === "help") return void frame("Ayuda y atajos", h`${shortcutsHelp()}<div class="acts"><button class="btn" data-a="lib">Guía completa en la biblioteca</button></div>`);
     if (kind === "menu") {
-      const p = frame(vid ? videoLabel(vid) : "Kotoba", h`<p style="margin:0 0 4px;color:var(--soft)">Video detectado: ${clock(media?.time)} de ${clock(media?.dur)}</p><p style="margin:0;color:var(--soft)">${src || fullState || (asr === "on" || al ? "Escuchando el audio" : "A\xFAn no hay texto en japon\xE9s para este contenido.")}</p>
-      ${ja.length ? h`<h4 style="margin-top:10px">Sincronía del japonés: <output class="off">${offLabel()}</output></h4>
-        <p style="margin:0 0 8px;color:var(--soft)">Español: ${siteEs() ? `subt\xEDtulos de ${location.hostname.replace(/^(www|static)\./, "")} (${es.length} l\xEDneas)` : "traducci\xF3n autom\xE1tica (no encontr\xE9 los subt\xEDtulos en espa\xF1ol del sitio)"}</p>
+      const song2 = vid?.kind === "song", anime = vid?.kind === "anime", site = SITE_HOST.replace(/^www\./, "");
+      const p = frame(vid ? videoLabel(vid) : "Kotoba", h`<table class="st8">${statusRows().map(([k, v, ok]) => h`<tr><th scope="row">${k}</th><td class="${ok ? "ok" : ""}">${v}</td></tr>`)}</table>
+      <h4>Subtítulos</h4>
+      <div class="acts"><button class="btn main" data-a="on">${S.on ? "Ocultar subt\xEDtulos" : "Mostrar subt\xEDtulos"}</button><button class="btn" data-a="lines">Ver todas las líneas</button>${song2 ? "" : h`<button class="btn" data-a="hard">${hard() ? "Mostrar tambi\xE9n el espa\xF1ol" : "El video ya trae espa\xF1ol"}</button>`}</div>
+      <div class="acts">${anime ? h`<button class="btn" data-a="jimaku">${S.jimakuKey ? "Buscar en Jimaku" : "Agregar clave de Jimaku"}</button>` : ""}${song2 ? h`<button class="btn" data-a="lyrics">Buscar letra</button>` : ""}<button class="btn" data-a="file">Cargar ${song2 ? "letra .lrc" : "archivo de subt\xEDtulos"}</button></div>
+      ${ja.length ? h`<details class="sec" ${raw(userOff || !siteEs() ? "open" : "")}><summary>Sincronía: <output class="off">${offLabel()}</output></summary>
+        <p style="margin:8px 0;color:var(--soft)">Español: ${siteEs() ? `subt\xEDtulos de ${location.hostname.replace(/^(www|static)\./, "")} (${es.length} l\xEDneas)` : "traducci\xF3n autom\xE1tica"}</p>
         <div class="acts"><button class="btn main" data-a="autosync">Sincronizar automáticamente</button><button class="btn" data-a="pick">Elegir la frase que se oye ahora</button></div>
-        <p style="margin:0 0 6px;color:var(--soft)">Ajuste fino: si el japonés aparece antes de que hablen, pulsa «Más tarde».</p>
-        <div class="acts">${[-5, -1, -0.5].map((d) => h`<button class="btn" data-a="off" data-d="${d}">Más temprano ${String(-d).replace(".", ",")} s</button>`)}${[0.5, 1, 5].map((d) => h`<button class="btn" data-a="off" data-d="${d}">Más tarde ${String(d).replace(".", ",")} s</button>`)}<button class="btn" data-a="off" data-d="0">Restablecer</button></div>` : ""}
-      ${vid?.kind !== "song" ? h`<div class="acts"><button class="btn" data-a="hard">${hard() ? "Mostrar tambi\xE9n el espa\xF1ol de Kotoba" : "Este video ya trae espa\xF1ol: solo japon\xE9s arriba"}</button></div>` : ""}
-      <h4>Acciones</h4>
-      <div class="acts">${media?.el ? h`<button class="btn" data-a="fs">${document.fullscreenElement ? "Salir de pantalla completa" : "Pantalla completa con Kotoba"}</button>` : ""}<button class="btn" data-a="siteoff">Desactivar Kotoba en ${SITE_HOST.replace(/^www\./, "")}</button></div>
-      <div class="acts"><button class="btn" data-a="study">Estudiar el capítulo completo</button><button class="btn" data-a="on">${S.on ? "Ocultar subt\xEDtulos" : "Mostrar subt\xEDtulos"}</button>${media?.music ? "" : h`<button class="btn" data-a="signs">Leer carteles</button>`}<button class="btn" data-a="region">Leer una zona</button>${vid?.kind === "anime" ? h`<button class="btn" data-a="jimaku">Subtítulos de Jimaku</button>` : ""}<button class="btn" data-a="file">Cargar ${vid?.kind === "song" ? "letra .lrc" : "subt\xEDtulos"}</button>${vid?.kind === "song" ? h`<button class="btn" data-a="lyrics">Buscar letra</button>` : ""}<button class="btn" data-a="lines">Ver todas las líneas</button><button class="btn" data-a="lib">Abrir biblioteca</button></div>
-
-      <h4>Ajustes de los subtítulos</h4><div class="st"></div>`);
+        <p style="margin:0 0 6px;color:var(--soft)">Si el japonés aparece antes de que hablen, pulsa «Más tarde».</p>
+        <div class="acts">${[-5, -1, -0.5].map((d) => h`<button class="btn" data-a="off" data-d="${d}">−${String(-d).replace(".", ",")} s</button>`)}<button class="btn" data-a="off" data-d="0">0</button>${[0.5, 1, 5].map((d) => h`<button class="btn" data-a="off" data-d="${d}">+${String(d).replace(".", ",")} s</button>`)}</div></details>` : ""}
+      ${media?.music ? "" : h`<h4>Leer la pantalla</h4><div class="acts"><button class="btn" data-a="signs">Leer carteles</button><button class="btn" data-a="region">Leer una zona</button></div>`}
+      <h4>Estudiar</h4><div class="acts"><button class="btn" data-a="study">${song2 ? "Guardar la canci\xF3n completa" : "Estudiar el cap\xEDtulo completo"}</button><button class="btn" data-a="lib">Abrir en la biblioteca</button></div>
+      <h4>Pantalla y sitio</h4><div class="acts">${media?.el ? h`<button class="btn" data-a="fs">${document.fullscreenElement ? "Salir de pantalla completa" : "Pantalla completa con Kotoba"}</button>` : ""}<button class="btn" data-a="siteoff">Desactivar en ${site}</button></div>
+      <details class="sec"><summary>Ajustes</summary><div class="st"></div></details>`);
       settingsPanel(p.querySelector(".st"));
     } else if (kind === "lines") {
       const listOf = (L2) => h`<ul class="all">${L2.map((c, i) => h`<li data-i="${i}"><button data-t="${i}"><small>${c.t != null ? clock(c.t + jaOff) : i + 1}</small><span lang="ja">${c.text}<small lang="es">${esOf.get(c.text) || c.es || ""}</small></span></button></li>`)}</ul>`;
@@ -1608,7 +1659,7 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
       <h4>3. Transcribir sin mirar</h4><p>Abre el icono de Kotoba en la barra de ${BROWSER} y pulsa «Transcribir el capítulo completo». El video vuelve al inicio y avanza en silencio mientras lo transcribo; puedes cambiar de pestaña. Una barra muestra el avance. ${BROWSER} exige pulsar el icono por seguridad: no se puede iniciar desde aquí.</p>`);
     } else if (kind === "jimaku") {
       frame("Subt\xEDtulos de Jimaku", h`<p>Jimaku es un sitio gratuito con subtítulos japoneses de anime hechos por la comunidad. Necesitas una clave:</p><ol><li>Crea una cuenta en jimaku.cc.</li><li>En tu perfil, genera una clave de API y cópiala.</li><li>Pégala en «Clave de Jimaku», aquí abajo, y vuelve a pulsar «Subtítulos de Jimaku».</li></ol><div class="st"></div>`);
-      settingsPanel($(".panel .st"));
+      settingsPanel($(".panel .st"), "Jimaku");
     } else if (kind === "hw") {
       frame("El video sale en negro", h`<p>Este sitio protege el video y ${BROWSER} lo dibuja con la tarjeta gráfica, así que la captura sale negra y no puedo leer los carteles.</p>
       <p><strong>Para solucionarlo:</strong></p><ol><li>Pulsa el botón de abajo para abrir los ajustes del sistema de ${BROWSER}.</li><li>Desactiva «Usar aceleración por hardware cuando esté disponible».</li><li>Pulsa «Reiniciar» y vuelve a este video.</li></ol>

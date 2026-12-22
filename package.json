@@ -7,7 +7,8 @@
     "@huggingface/transformers": "^4.3.2",
     "@sglkc/kuromoji": "^1.1.0",
     "esbuild": "^0.28.2",
-    "pdfmarkdown-ppocrv5-models": "*"
+    "pdfmarkdown-ppocrv5-models": "*",
+    "fflate": "^0.8.4"
   },
   "description": "Extensión para aprender japonés con anime, videos y música: subtítulos japonés/español, furigana, desglose gramatical, Jimaku, Anki",
   "scripts": {

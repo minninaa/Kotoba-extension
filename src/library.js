@@ -3,8 +3,9 @@ import { h, raw } from './lib/html.js';
 import * as db from './lib/db.js';
 import { videoLabel } from './lib/meta.js';
 import { noteFields, ankiFile, sendToAnki } from './lib/anki.js';
+import { toSrt } from './lib/subs.js';
 import { romaji, scriptOf, toHira, hasKana } from './lib/jp.js';
-import { shortcutsHelp, BROWSER, call, G, breakdown, wordCard, lvBadge, meaning, freqBand, speak, clock, settingsPanel, starBtn, toggleFav, setStar } from './lib/ui.js';
+import { shortcutsHelp, BROWSER, getSettings, setSettings, isDark, call, G, breakdown, wordCard, lvBadge, meaning, freqBand, speak, clock, settingsPanel, starBtn, toggleFav, setStar } from './lib/ui.js';
 
 const $ = s => document.querySelector(s), main = $('main'), dlg = $('dialog');
 let V = [], L = [], W = [], GR = [], view = 'historial', sel = new Map(), shown = 60, ctx = {};
@@ -102,7 +103,7 @@ const views = {
     const sib = v.kind === 'anime' ? V.filter(x => x.kind === 'anime' && x.series === v.series).sort((a, b) => a.season - b.season || a.episode - b.episode) : [], i = sib.indexOf(v);
     const st = x => h`<a href="${href(x)}">${x === sib[i - 1] ? '◀ ' : ''}Capítulo ${x.episode}${x.title ? ` ${x.title}` : ''}${x === sib[i + 1] ? ' ▶' : ''}</a>`;
     return h`<div class="head">${thumb(v)}<div><h1>${videoLabel(v)}</h1><p class="sub">${KINDS[v.kind]} en ${v.site}, visto el ${day(v.seen)}</p>
-      <div class="bar"><a class="btn main" style="text-decoration:none" href="${/^https?:/.test(v.url) ? v.url : '#'}" target="_blank" rel="noreferrer">Volver a ver</a><button class="btn" data-review>Repasar todo</button><button class="btn" data-edit="${id}">Editar datos</button><button class="btn" data-del="${id}">Eliminar</button></div>
+      <div class="bar"><a class="btn main" style="text-decoration:none" href="${/^https?:/.test(v.url) ? v.url : '#'}" target="_blank" rel="noreferrer">Volver a ver</a><button class="btn" data-review>Repasar todo</button><button class="btn" data-srt="${id}">Descargar subtítulos (.srt)</button><button class="btn" data-edit="${id}">Editar datos</button><button class="btn" data-del="${id}">Eliminar</button></div>
       ${sib.length > 1 ? h`<div class="station">${sib[i - 1] ? st(sib[i - 1]) : h`<span></span>`}${sib[i + 1] ? st(sib[i + 1]) : h`<span></span>`}</div>` : ''}</div></div>
       <div class="tabs" role="tablist">${[['res', 'Resumen'], ['frases', `Frases (${ls.length})`], ['palabras', `Palabras (${ws.length})`], ['gram', `Gramática (${gs.length})`]].map(([k, n]) => h`<button role="tab" data-vt="${k}" aria-selected="${tab === k}">${n}</button>`)}</div>
       ${tab === 'res' ? (ls.length ? h`<p class="sub">${count(ls.length, 'frase', 'frases')} · ${count(ws.length, 'palabra distinta', 'palabras distintas')} · ${count(ws.filter(w => Object.keys(w.vids).length === 1).length, 'nueva', 'nuevas')} en este contenido</p>
@@ -162,6 +163,39 @@ async function answer() {
   try { const b = x.ja ? await call('analyze', { text: x.ja, full: true }).then(a => { if (x.es) a.es = x.es; return breakdown(a); }) : wordCard(await call('word', { k: x.k })); if ($('#ans') && R.items[R.i] === x) $('#ans').innerHTML = b; } catch (e) { if ($('#ans')) $('#ans').textContent = e.message; }
 }
 
+/* ---------- Subtítulos ---------- */
+async function srtDlg(id) {
+  const jid = (await db.get('cues', id))?.jimakuId;
+  const v = vOf(id), ls = L.filter(l => l.vid === id && ['sub', 'lyric', 'audio'].includes(l.kind) && l.end > 0).sort((a, b) => a.t - b.t);
+  if (!ls.length) return openDlg('Descargar subtítulos', h`<div class="empty"><p>Este contenido todavía no tiene frases con tiempo. Se guardan al verlo con subtítulos o al transcribir el audio.</p></div>`);
+  const heard = ls.filter(l => l.kind === 'audio').length;
+  openDlg('Descargar subtítulos', h`<div class="bd"><p>${count(ls.length, 'frase', 'frases')} con su tiempo${heard ? `, ${heard} de ellas transcritas del audio` : ''}. El archivo sirve en VLC, mpv, otros reproductores o para cargarlo de nuevo en Kotoba.</p>
+    <div class="bar"><button class="btn main" data-srtgo="ja">Solo japonés</button><button class="btn" data-srtgo="both">Japonés y español</button></div>
+    ${heard ? h`<p class="sub">Las frases transcritas pueden tener errores: corrígelas con ✎ antes de descargar.</p>` : ''}
+    ${v.kind === 'anime' ? h`<h3>Compartir en Jimaku</h3><p>Así otras personas pueden usarlos con Kotoba o cualquier reproductor. Descarga primero «Solo japonés», entra con tu cuenta y súbelo en la página del anime. ${heard ? 'Indica en la descripción que es una transcripción automática (Whisper) y revisa las reglas de Jimaku sobre ese tipo de subtítulos.' : ''}</p>
+      <div class="bar"><button class="btn main" data-jup>Subir a Jimaku</button><a class="btn" style="text-decoration:none" target="_blank" rel="noreferrer" href="${jid ? `https://jimaku.cc/entry/${jid}` : `https://jimaku.cc/?query=${encodeURIComponent(v.series || '')}`}">Abrir ${v.series || 'el anime'} en Jimaku</a></div><p id="jupst" role="status"></p>` : ''}</div>`);
+  const up = dlg.querySelector('[data-jup]');
+  if (up) up.onclick = async () => {
+    const st = $('#jupst'), { jimakuKey: key } = await getSettings();
+    if (!key) { st.textContent = 'Primero agrega tu clave de Jimaku en «Ayuda y ajustes».'; return; }
+    const pad = n => String(n ?? 0).padStart(2, '0'), fname = `${(v.series || 'anime').replace(/[\\/:*?"<>|]+/g, ' ').trim()} - ${pad(v.episode)} [Kotoba${heard ? ' Whisper' : ''}].ja.srt`;
+    if (!confirm(`Se subirá «${fname}» (${count(ls.length, 'frase', 'frases')}) a Jimaku, donde quedará público para cualquier persona. ¿Continuar?`)) return;
+    up.disabled = true; st.textContent = 'Subiendo…';
+    try {
+      let id = jid; if (!id) { const r = await call('jimaku', { key, series: v.series, season: v.season, episode: v.episode }); id = r.id; }
+      if (!id) throw new Error(`No encontré «${v.series}» en Jimaku. Créalo o súbelo desde jimaku.cc.`);
+      await call('jimakuUpload', { key, id, name: fname, text: toSrt(ls, false) });
+      st.textContent = `Listo: «${fname}» quedó publicado en Jimaku.`;
+    } catch (x) {
+      st.textContent = x.message === 'manual' ? 'Jimaku no acepta subidas desde la extensión. Descarga «Solo japonés» y súbelo con el botón «Abrir en Jimaku».' : x.message;
+    } finally { up.disabled = false; }
+  };
+  dlg.querySelectorAll('[data-srtgo]').forEach(b => { b.onclick = () => {
+    const a = document.createElement('a'), name = videoLabel(v).replace(/[^\p{L}\p{N} _-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) || 'kotoba';
+    a.href = URL.createObjectURL(new Blob([toSrt(ls, b.dataset.srtgo === 'both')], { type: 'text/plain' })); a.download = `${name}${b.dataset.srtgo === 'both' ? ' ja-es' : ' ja'}.srt`; a.click();
+  }; });
+}
+
 /* ---------- Anki ---------- */
 async function notesOf(items) {
   const out = [];
@@ -211,6 +245,7 @@ document.addEventListener('click', async e => {
   const d = b.dataset;
   if (d.chip) { const on = ['dic', 'view', 'hk'].includes(d.chip) ? d.v : F[d.chip] === d.v ? '' : d.v; keep({ [d.chip]: on, ...(d.chip === 'dic' ? { q: '' } : {}) }); shown = 60; render(); }
   else if (d.vt) { ctx.vt = d.vt; shown = 60; render(); } else if (d.w || d.word) wordDlg(d.w || d.word); else if (d.l) lineDlg(d.l); else if (d.g) gramDlg(d.g);
+  else if (d.srt) srtDlg(d.srt);
   else if (d.go) go(d.go); else if (d.say) speak(d.say); else if ('close' in d) dlg.close(); else if (d.edit) editDlg(d.edit);
   else if (d.fav) { const on = await toggleFav(b); await refresh(); document.querySelectorAll('[data-fav]').forEach(x => { if (x.dataset.id === d.id && x.dataset.fav === d.fav) setStar(x, on); }); if (view === 'favoritos' && !dlg.open) render(); }
   else if (d.del) { if (confirm('¿Eliminar este contenido y sus frases del historial? No se puede deshacer.')) { await db.removeVideo(d.del); await refresh(); location.hash = '#historial'; } }
@@ -219,7 +254,7 @@ document.addEventListener('click', async e => {
   else if (d.ankiall) ankiDlg(ctx.listed[d.ankiall]); else if ('ankisel' in d) ankiDlg([...sel.values()].filter(Boolean));
   else if ('revsel' in d) review([...sel.values()].filter(Boolean)); else if ('clear' in d) { sel.clear(); drawSel(); render(); }
   else if (d.rev) { const R = ctx.rev; if (d.rev === 'open') R.open = true; else if (d.rev === 'exit') return void (location.hash = R.back === '#repaso' ? '#historial' : R.back); else if (d.rev === 'again') return review(R.bad); else { d.rev === 'yes' ? R.ok++ : R.bad.push(R.items[R.i]); R.i++; R.open = false; } render(); }
-  else if (b.id === 'theme') { const on = !document.body.classList.contains('dark'); localStorage.dark = on ? 1 : 0; document.body.classList.toggle('dark', on); }
+  else if (b.id === 'theme') { const on = !document.body.classList.contains('dark'); document.body.classList.toggle('dark', on); setSettings({ theme: on ? 'dark' : 'light' }); }
 });
 function pick(c, on) { c.checked = on; const { sel: t, id } = c.dataset; on ? sel.set(t + id, t === 'w' ? W.find(w => w.k === id) : L.find(l => l.id === id)) : sel.delete(t + id); }
 document.addEventListener('change', e => { if (e.target.dataset.sel) { pick(e.target, e.target.checked); drawSel(); } });
@@ -231,5 +266,6 @@ main.addEventListener('input', e => {
 dlg.addEventListener('close', () => { if (view === 'favoritos') render(); });
 addEventListener('hashchange', async () => { await refresh(); shown = 60; if (dlg.open) dlg.close(); keep({ q: '', sc: '', lv: '', freq: '', src: '', vid: '' }); render(true); scrollTo(0, 0); });
 addEventListener('focus', async () => { const n = L.length, m = V.length; await refresh(); if ((L.length !== n || V.length !== m) && !dlg.open && view !== 'repaso') render(); });
-document.body.classList.toggle('dark', localStorage.dark ? localStorage.dark === '1' : matchMedia('(prefers-color-scheme:dark)').matches);
+document.body.classList.toggle('dark', isDark(await getSettings()));
+chrome.storage.onChanged.addListener(c => { if (c.settings) document.body.classList.toggle('dark', isDark({ theme: 'dark', ...c.settings.newValue })); });
 await refresh(); render(true);

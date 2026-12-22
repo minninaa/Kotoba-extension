@@ -13,7 +13,7 @@ export async function call(op, m = {}) {
   try { r = await chrome.runtime.sendMessage({ to: 'bg', op, ...m }); } catch (e) { throw new Error(/context invalidated/i.test(e.message) ? 'La extensión se actualizó. Recarga la página.' : e.message); }
   if (!r) throw new Error('Sin respuesta de la extensión'); if (r.err) throw new Error(r.err); return r.ok;
 }
-export const DEFAULTS = { on: true, mode: 'replace', showEs: true, furigana: true, romaji: false, colors: true, size: 100, sizeEs: 100, pos: 8, bg: 45, autoSigns: false, posTop: 78, liveSigns: true, autoListen: true, bgRate: '1', jimakuKey: '', hoverPause: true, model: 'onnx-community/whisper-small' };
+export const DEFAULTS = { on: true, mode: 'replace', showEs: true, furigana: true, romaji: false, colors: true, size: 100, sizeEs: 100, pos: 8, bg: 45, autoSigns: false, posTop: 78, theme: 'dark', liveSigns: true, autoListen: true, bgRate: '1', jimakuKey: '', hoverPause: true, model: 'onnx-community/whisper-small' };
 export const getSettings = async () => ({ ...DEFAULTS, ...(await chrome.storage.local.get('settings')).settings });
 export const setSettings = async p => { const s = { ...await getSettings(), ...p }; await chrome.storage.local.set({ settings: s }); return s; };
 
@@ -66,22 +66,41 @@ export async function speak(t) {
   const v = speechSynthesis.getVoices().find(x => x.lang.startsWith('ja')); if (v) u.voice = v; speechSynthesis.speak(u);
 }
 
-const CTRL = [
-  ['mode', 'Dónde va el japonés', [['replace', 'Japonés arriba, español abajo'], ['above', 'Encima del subtítulo del sitio']], 'La primera opción apaga sola la traducción del sitio cuando el reproductor lo permite.'],
-  ['size', 'Tamaño del japonés', [50, 250, 5, '%']], ['sizeEs', 'Tamaño del español', [50, 250, 5, '%']],
-  ['pos', 'Altura en pantalla', [0, 88, 1, '%'], 'También puedes arrastrar los subtítulos.'], ['bg', 'Fondo oscuro', [0, 100, 5, '%']],
-  ['showEs', 'Mostrar español'], ['furigana', 'Mostrar furigana'], ['romaji', 'Mostrar romaji'], ['colors', 'Subrayar por nivel JLPT'],
-  ['autoListen', 'Escuchar el audio automáticamente', undefined, 'Si el video no trae subtítulos en japonés, lo transcribe solo: entero de antemano si el sitio lo permite, o mientras lo ves.'], ['bgRate', 'Velocidad al transcribir sin mirar', [['1', 'Normal (más preciso)'], ['1.25', '1,25×'], ['1.5', '1,5× (más rápido, algo menos preciso)']]], ['jimakuKey', 'Clave de Jimaku (subtítulos japoneses de anime)', 'text', 'Opcional. Crea una cuenta gratis en jimaku.cc y copia tu clave de API: así los capítulos de anime traen el japonés completo desde el inicio, también en Crunchyroll.'], ['liveSigns', 'Traducir carteles en vivo', undefined, 'Lee la imagen cada uno o dos segundos mientras se reproduce. Desactívalo si el video va lento.'], ['hoverPause', 'Pausar al pasar el mouse por una palabra'], ['autoSigns', 'Leer carteles al pausar'],
-];
+export const isDark = s => s.theme === 'dark' || (s.theme === 'auto' && matchMedia('(prefers-color-scheme:dark)').matches);
 const MODELS = [['onnx-community/whisper-base', 'Rápido (base)'], ['onnx-community/whisper-small', 'Equilibrado (small)'], ['onnx-community/whisper-large-v3-turbo', 'Preciso (large v3 turbo, pide buena GPU)']];
-/** Dibuja los ajustes en root y guarda cada cambio. */
-export async function settingsPanel(root) {
+// Ajustes agrupados por tema: [título, [[clave, etiqueta, tipo, ayuda]…]]
+const GROUPS = [
+  ['Apariencia', [
+    ['theme', 'Tema de Kotoba', [['dark', 'Oscuro'], ['light', 'Claro'], ['auto', 'Igual que el sistema']]],
+    ['size', 'Tamaño del japonés', [50, 250, 5, '%']], ['sizeEs', 'Tamaño del español', [50, 250, 5, '%']],
+    ['pos', 'Altura en pantalla', [0, 88, 1, '%'], 'También puedes arrastrar los subtítulos.'], ['bg', 'Fondo oscuro detrás del texto', [0, 100, 5, '%']],
+  ]],
+  ['Subtítulos', [
+    ['mode', 'Dónde va el japonés', [['replace', 'Japonés arriba, español abajo'], ['above', 'Encima del subtítulo del sitio']], 'La primera opción oculta sola la traducción del sitio cuando el reproductor lo permite.'],
+    ['showEs', 'Mostrar español'], ['furigana', 'Mostrar furigana'], ['romaji', 'Mostrar romaji'], ['colors', 'Subrayar por nivel JLPT'],
+    ['hoverPause', 'Pausar al pasar el mouse por una palabra'],
+  ]],
+  ['Audio y voz', [
+    ['autoListen', 'Escuchar el audio automáticamente', undefined, 'Si el video no trae subtítulos en japonés, lo transcribe solo: entero de antemano si el sitio lo permite, o mientras lo ves.'],
+    ['model', 'Modelo de voz', MODELS, 'Se descarga una vez y funciona en tu equipo.'],
+    ['bgRate', 'Velocidad al transcribir sin mirar', [['1', 'Normal (más preciso)'], ['1.25', '1,25×'], ['1.5', '1,5× (más rápido, algo menos preciso)']]],
+  ]],
+  ['Carteles', [
+    ['liveSigns', 'Traducir carteles en vivo', undefined, 'Lee la imagen cada uno o dos segundos mientras se reproduce. Desactívalo si el video va lento.'],
+    ['autoSigns', 'Leer carteles al pausar'],
+  ]],
+  ['Jimaku', [
+    ['jimakuKey', 'Clave de Jimaku', 'text', 'Opcional. Crea una cuenta gratis en jimaku.cc y copia tu clave de API: los capítulos de anime traen el japonés completo desde el inicio, también en Crunchyroll.'],
+  ]],
+];
+const control = (s, [k, label, kind, help]) => h`<label class="${kind === 'text' || (kind && typeof kind[0][0] === 'string') ? 'wide' : ''}"><span>${label}</span>${
+  kind === 'text' ? h`<input type="text" data-k="${k}" value="${s[k]}" autocomplete="off" spellcheck="false">` : !kind ? h`<input type="checkbox" data-k="${k}" ${raw(s[k] ? 'checked' : '')}>`
+    : typeof kind[0] === 'number' ? h`<output>${s[k]}${kind[3]}</output><input type="range" data-k="${k}" min="${kind[0]}" max="${kind[1]}" step="${kind[2]}" value="${s[k]}">`
+      : h`<select data-k="${k}">${kind.map(([v, t]) => h`<option value="${v}" ${raw(s[k] === v ? 'selected' : '')}>${t}</option>`)}</select>`}${help ? h`<small>${help}</small>` : ''}</label>`;
+/** Dibuja los ajustes en root y guarda cada cambio. only: limitar a un grupo. */
+export async function settingsPanel(root, only) {
   const s = await getSettings();
-  root.innerHTML = h`<div class="set">${CTRL.map(([k, label, kind, help]) => h`<label class="${kind === 'text' || (kind && typeof kind[0][0] === 'string') ? 'wide' : ''}"><span>${label}</span>${
-    kind === 'text' ? h`<input type="text" data-k="${k}" value="${s[k]}" autocomplete="off" spellcheck="false">` : !kind ? h`<input type="checkbox" data-k="${k}" ${raw(s[k] ? 'checked' : '')}>`
-      : typeof kind[0] === 'number' ? h`<output>${s[k]}${kind[3]}</output><input type="range" data-k="${k}" min="${kind[0]}" max="${kind[1]}" step="${kind[2]}" value="${s[k]}">`
-        : h`<select data-k="${k}">${kind.map(([v, t]) => h`<option value="${v}" ${raw(s[k] === v ? 'selected' : '')}>${t}</option>`)}</select>`}${help ? h`<small>${help}</small>` : ''}</label>`)}
-    <label class="wide"><span>Modelo para escuchar el audio</span><select data-k="model">${MODELS.map(([v, t]) => h`<option value="${v}" ${raw(s.model === v ? 'selected' : '')}>${t}</option>`)}</select><small>Se descarga una vez y funciona en tu equipo.</small></label></div>`;
+  root.innerHTML = h`${GROUPS.filter(([g]) => !only || g === only).map(([g, items]) => h`<section class="set">${only ? '' : h`<h5 class="grp">${g}</h5>`}${items.map(c => control(s, c))}</section>`)}`;
   root.oninput = e => {
     const el = e.target, k = el.dataset.k; if (!k) return;
     const v = el.type === 'checkbox' ? el.checked : el.type === 'range' ? +el.value : el.value;

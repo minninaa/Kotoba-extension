@@ -59,3 +59,19 @@ export function alignOffset(ja, es, range = 60) {
   for (let o = -range; o <= range + 1e-9; o += 0.1) { let s = 0; for (const c of ja) { const d = near(c.t + o); if (d < 0.35) s += 1 - d / 0.7; } if (s > bs) { bs = s; best = o; } }
   return bs >= Math.max(3, Math.min(ja.length, es.length) * 0.25) ? Math.round(best * 10) / 10 : null;
 }
+
+/** Número de capítulo en el nombre de un archivo de subtítulos, o null. */
+export function episodeOf(name) {
+  const n = name.replace(/\.[^.]+$/, '').replace(/\[[^\]]*\]|\([^)]*\)|\{[^}]*\}/g, ' ')
+    .replace(/\b(2160|1080|720|480)p\b|\bx26[45]\b|\bHEVC\b|\bAAC[\d.]*\b/gi, ' ').replace(/(\d)v\d\b/g, '$1');
+  const m = /S\d{1,2}\s*E(\d{1,4})/i.exec(n) || /第\s*(\d{1,4})\s*[話话回]/.exec(n) || /\b(?:E|EP|Episode|Episodio|Cap[ií]tulo)\s*\.?\s*(\d{1,4})\b/i.exec(n);
+  if (m) return +m[1];
+  const nums = n.match(/(?<![\dA-Za-z])\d{1,3}(?![\dA-Za-z])/g); // el último número suelto: «Serie 2 - 04» → 4
+  return nums ? +nums.at(-1) : null;
+}
+
+/** Archivo .srt con japonés (y español debajo, si se pide). */
+export function toSrt(lines, withEs) {
+  const ts = s => { const ms = Math.max(0, Math.round(s * 1000)), p = (n, w = 2) => String(n).padStart(w, '0'); return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)},${p(ms % 1000, 3)}`; };
+  return lines.map((l, i) => `${i + 1}\n${ts(l.t)} --> ${ts(Math.max(l.end, l.t + 1))}\n${l.ja}${withEs && l.es ? '\n' + l.es : ''}\n`).join('\n');
+}

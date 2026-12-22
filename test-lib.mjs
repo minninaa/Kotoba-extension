@@ -1,6 +1,6 @@
 import assert from 'node:assert'; import fs from 'node:fs';
 import { romaji, furigana, groupTokens } from './src/lib/jp.js';
-import { parseSubs, cueAt, decodeSubs, alignOffset } from './src/lib/subs.js';
+import { parseSubs, cueAt, decodeSubs, alignOffset, episodeOf, toSrt } from './src/lib/subs.js';
 import { parseSong, parseTitle, videoLabel } from './src/lib/meta.js';
 import { conjugate, tenses, role } from './src/lib/conj.js';
 import kuromoji from '@sglkc/kuromoji';
@@ -28,4 +28,6 @@ for (const [w,c,n,x] of [['食べる','v1','Pasado','食べた'],['行く','v5k-
 for (const [s,x] of [['昨日映画を見ました','Pasado'],['明日学校に行く','Futuro'],['今、本を読んでいる','Presente en curso'],['彼を待っていた','Pasado en curso'],['一緒に行こう','Futuro como intención'],['お酒は飲まなかった','Pasado negativo'],['毎日パンを食べる','Presente habitual'],['水を飲む','Presente o futuro'],['本を読んだ','Pasado'],['行かなければならない','Obligación'],['逃げろ','Orden'],['高かった','Pasado'],['お酒は飲みません','Presente o futuro negativo'],['彼は学生でした','Pasado']]) { const g=groupTokens(tk.tokenize(s),x=>D.has(x)); assert.equal(tenses(g).at(-1)?.label,x,s+JSON.stringify(g.at(-1))); }
 { const g=groupTokens(tk.tokenize('高いけど、買いたいから行く'),x=>D.has(x)); assert.deepEqual(g.map((w,k)=>w.punct?'':role(g,k).type).filter(x=>x==='conector').length,2); }
 { const es=[3,7.5,12,20,26,31,40].map(t=>({t,end:t+2})), ja=es.map(c=>({t:c.t-2.4+(c.t%3)*0.05,end:c.end-2.4})); assert.ok(Math.abs(alignOffset(ja,es)-2.4)<=0.15); assert.equal(alignOffset([{t:1},{t:50}],[{t:13.3},{t:90}]),null); }
+for (const [n,e] of [['[SubsPlease] Ojisan wa Kawaii Mono ga Osuki - 01 (1080p) [ABCD1234].ass',1],['Ojisan.wa.Kawaii.Mono.ga.Osuki.S01E03.1080p.WEB.srt',3],['おじさんはかわいいものがお好き。 第12話.srt',12],['Frieren_07.ass',7],['Show - 11v2.srt',11],['Series 2 - 04.srt',4]]) assert.equal(episodeOf(n),e,n);
+{ const s=toSrt([{t:1.5,end:3,ja:'行こう',es:'Vamos'},{t:3725.25,end:3725.5,ja:'うん',es:''}],true); assert.equal(s,'1\n00:00:01,500 --> 00:00:03,000\n行こう\nVamos\n\n2\n01:02:05,250 --> 01:02:06,250\nうん\n'); assert.equal(parseSubs(s).length,2); }
 console.log('ok');
