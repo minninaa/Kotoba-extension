@@ -312,7 +312,7 @@ function build() {
   root.innerHTML = `<style>${shared}${css}</style><div class="root kt"><div class="signs"></div><div class="subs"></div><div class="tips" role="status"></div><button class="fab" aria-label="Abrir Kotoba" aria-expanded="false">あ</button><div class="pn"></div><div class="prog" role="progressbar" aria-label="Progreso" hidden><span></span><i></i></div><div class="ts" role="status"></div><input type="file" hidden accept=".srt,.vtt,.ass,.ssa,.lrc"><input type="file" class="img" hidden accept="image/*"></div>`;
   $ = q => root.querySelector(q);
   document.documentElement.append(host); lift();
-  document.addEventListener('fullscreenchange', lift);
+  document.addEventListener('fullscreenchange', () => { lift(); checkFsClicks(); });
   for (const t of ['keydown', 'keyup', 'keypress']) host.addEventListener(t, e => { e.stopPropagation(); if (e.key === 'Escape' && t === 'keydown') closePanel(); });
   $('.fab').onclick = () => panel ? closePanel() : openPanel('menu');
   addEventListener('mousemove', e => { const r = rect; if (r && (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom)) { $('.root').classList.add('awake'); clearTimeout(noteT); noteT = setTimeout(() => $('.root').classList.remove('awake'), 2600); } }, true);
@@ -328,6 +328,22 @@ function build() {
   subs.addEventListener('mouseleave', () => { $('.tips').innerHTML = ''; if (resume && !panel) { resume = false; media.play(); } });
   $('input.img').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) readImage(f); };
   $('input[type=file]').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadFile(f); };
+}
+/** Contenedor del reproductor: el antepasado más grande del video que no lo excede mucho (ahí van sus controles). */
+function playerBox() {
+  const v = media.el.getBoundingClientRect(); let best = media.el.parentElement, el = best;
+  while (el && el !== document.body && el !== document.documentElement) { const r = el.getBoundingClientRect(); if (r.width > v.width * 1.3 || r.height > v.height * 1.5) break; best = el; el = el.parentElement; }
+  return best;
+}
+// Pantalla completa del reproductor entero, donde la capa de Kotoba sí puede recibir clics.
+function kotobaFullscreen() { if (document.fullscreenElement) return document.exitFullscreen(); playerBox()?.requestFullscreen().catch(e => toast('No se pudo poner en pantalla completa: ' + e.message)); }
+let fsWarned = 0;
+function checkFsClicks() { // si la pantalla completa del sitio deja la capa sin clics, se avisa
+  const fs = document.fullscreenElement; if (!fs || !media?.el) return;
+  setTimeout(() => {
+    const f = $('.fab').getBoundingClientRect(), hit = document.elementFromPoint(f.left + f.width / 2, f.top + f.height / 2);
+    if ((hit !== host || fs instanceof HTMLMediaElement) && Date.now() - fsWarned > 6e4) { fsWarned = Date.now(); toast('Esta pantalla completa del sitio no me deja recibir clics. Sal con Esc y usa «Pantalla completa con Kotoba» en el panel あ.'); }
+  }, 400);
 }
 const lift = () => {
   // Fuera del elemento a pantalla completa todo queda inactivo: la capa se mueve dentro para seguir recibiendo clics.
@@ -386,6 +402,7 @@ async function openPanel(kind, arg) {
         <div class="acts">${[-5, -1, -0.5].map(d => h`<button class="btn" data-a="off" data-d="${d}">Más temprano ${String(-d).replace('.', ',')} s</button>`)}${[0.5, 1, 5].map(d => h`<button class="btn" data-a="off" data-d="${d}">Más tarde ${String(d).replace('.', ',')} s</button>`)}<button class="btn" data-a="off" data-d="0">Restablecer</button></div>` : ''}
       ${vid?.kind !== 'song' ? h`<div class="acts"><button class="btn" data-a="hard">${hard() ? 'Mostrar también el español de Kotoba' : 'Este video ya trae español: solo japonés arriba'}</button></div>` : ''}
       <h4>Acciones</h4>
+      <div class="acts">${media?.el ? h`<button class="btn" data-a="fs">${document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa con Kotoba'}</button>` : ''}<button class="btn" data-a="siteoff">Desactivar Kotoba en ${SITE_HOST.replace(/^www\./, '')}</button></div>
       <div class="acts"><button class="btn" data-a="study">Estudiar el capítulo completo</button><button class="btn" data-a="on">${S.on ? 'Ocultar subtítulos' : 'Mostrar subtítulos'}</button>${media?.music ? '' : h`<button class="btn" data-a="signs">Leer carteles</button>`}<button class="btn" data-a="region">Leer una zona</button>${vid?.kind === 'anime' ? h`<button class="btn" data-a="jimaku">Subtítulos de Jimaku</button>` : ''}<button class="btn" data-a="file">Cargar ${vid?.kind === 'song' ? 'letra .lrc' : 'subtítulos'}</button>${vid?.kind === 'song' ? h`<button class="btn" data-a="lyrics">Buscar letra</button>` : ''}<button class="btn" data-a="lines">Ver todas las líneas</button><button class="btn" data-a="lib">Abrir biblioteca</button></div>
 
       <h4>Ajustes de los subtítulos</h4><div class="st"></div>`);
@@ -448,6 +465,8 @@ async function act(b, arg) {
   else if (a === 'signs') { closePanel(); readSigns(); } else if (a === 'file') $('input[type=file]').click();
   else if (a === 'lines') openPanel('lines'); else if (a === 'lib') call('library', { hash: panel === 'help' ? '#ayuda' : vid ? '#ver/' + encodeURIComponent(vid.id) : '' });
   else if (a === 'help') openPanel('help');
+  else if (a === 'siteoff') { offHosts = [...new Set([...offHosts, SITE_HOST])]; chrome.storage.local.set({ off: offHosts }); sleep(); }
+  else if (a === 'fs') { closePanel(); kotobaFullscreen(); }
   else if (a === 'hard') { toggleHard(); openPanel('menu'); }
   else if (a === 'paste') openPanel('paste');
   else if (a === 'sysopen') { closePanel(); call('sysListen').catch(e => toast(e.message)); }
@@ -609,6 +628,7 @@ function keepLine(line) { // traduce y guarda en el historial del video o de la 
   const v = vidRecord(); call('translate', { texts: [line.ja] }).then(([es]) => { line.es = es; }, () => {}).finally(() => call('save', { video: v, line: lineRec(line) }).catch(() => {}));
 }
 document.addEventListener('mouseup', e => {
+  if (isOff()) return;
   if (host && e.composedPath().includes(host)) return;
   setTimeout(() => {
     root?.querySelector('.selb')?.remove();
@@ -637,6 +657,7 @@ async function lookupWeb(hit) {
   } catch (e) { toast(e.message); }
 }
 document.addEventListener('click', e => {
+  if (isOff()) return;
   if (!(readMode || e.altKey) || e.button || (host && e.composedPath().includes(host)) || getSelection().toString().trim()) return;
   if (!e.altKey && e.target.closest?.('a,button,input,textarea,select,[contenteditable],[role=button]')) return; // en enlaces se usa Alt+clic
   const hit = wordAt(e.clientX, e.clientY); if (!hit) return;
@@ -665,7 +686,15 @@ async function readImage(file) {
 
 /* ---------- Ciclo principal ---------- */
 let ident = 0, busyId = false, wasPaused = true, lastPos = 0, missing = 0;
+// El sitio es el de la pestaña, también dentro de reproductores incrustados de otro servidor.
+const SITE_HOST = (() => { const a = location.ancestorOrigins; try { return new URL(a?.length ? a[a.length - 1] : location.origin).hostname; } catch { return location.hostname; } })();
+let offHosts = []; const isOff = () => offHosts.includes(SITE_HOST);
+chrome.storage.local.get('off').then(r => { offHosts = r.off || []; });
+function sleep() { // Kotoba apagado en este sitio: se quita todo lo que dibuja
+  if (!root) return; stopAl(); hideNative(false); closePanel(); cur = null; curKey = ''; signs = []; drawSigns(); draw(); $('.fab').style.top = '-99px'; $('.prog').hidden = true; CSS.highlights?.delete('kotoba'); rect = null;
+}
 async function tick() {
+  if (isOff()) return;
   if (MUSIC) { postMessage({ kotoba: 'media' }, location.origin); media = song ? musicMedia : null; }
   else { const el = media?.el; if (!el?.isConnected || !el.offsetWidth || (touched && touched !== el) || Date.now() % 3000 < 160) { const v = findVideo(); if (v !== el) { if (v || ++missing > 20) { media = v ? videoMedia(v) : null; missing = 0; } } } }
   if (!media) { if (root && rect) { rect = null; cur = null; draw(); $('.fab').style.top = '-99px'; } return; }
@@ -716,6 +745,8 @@ chrome.runtime.onMessage.addListener((m, _s, reply) => {
   if (m.op === 'asr') return void onAsr(m);
   if (m.op === 'full') return void onFull(m);
   if (m.op === 'subfile') return void onSubfile(m.url);
+  if (m.op === 'site') { if (TOP) reply({ host: SITE_HOST, off: isOff() }); return; }
+  if (isOff() && m.op !== 'status') return;
   if (m.op === 'status') { if (!media && TOP) { setTimeout(() => reply({ read: readMode }), 400); return true; } if (vid && media) reply({ read: readMode, label: videoLabel(vid), id: vid.id, kind: vid.kind, src, asr, prog: prog?.label, bg: bgRun, black: isBlack() }); return; }
   if (m.op === 'command') {
     if (m.cmd === 'signs' && (media ? media.el : TOP && !document.querySelector('iframe[allowfullscreen]'))) readSigns();
@@ -726,7 +757,7 @@ chrome.runtime.onMessage.addListener((m, _s, reply) => {
     if (m.cmd === 'file' && media) { openPanel('menu'); toast('Pulsa «Cargar» en el panel para elegir el archivo.'); }
   }
 });
-chrome.storage.onChanged.addListener(c => { if (c.settings) { S = { ...DEFAULTS, ...c.settings.newValue }; if (root) { if (!S.on) hideNative(false); curKey = S.on ? curKey : ''; draw(); } } });
+chrome.storage.onChanged.addListener(c => { if (c.off) { offHosts = c.off.newValue || []; if (isOff()) sleep(); } if (c.settings) { S = { ...DEFAULTS, ...c.settings.newValue }; if (root) { if (!S.on) hideNative(false); curKey = S.on ? curKey : ''; draw(); } } });
 addEventListener('drop', e => { const f = e.dataTransfer?.files?.[0]; if (f && media && vid && /\.(srt|vtt|ass|ssa|lrc)$/i.test(f.name)) { e.preventDefault(); e.stopPropagation(); loadFile(f); } }, true);
 addEventListener('dragover', e => { if (media && e.dataTransfer?.types?.includes('Files')) e.preventDefault(); }, true);
 getSettings().then(s => { S = s; const loop = async () => { try { await tick(); } catch (e) { if (!chrome.runtime?.id) return host?.remove(); console.warn('Kotoba', e); } setTimeout(loop, 150); }; loop(); });

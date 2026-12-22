@@ -22,3 +22,5 @@ En Mac, **Alt** es la tecla **⌥ Option**. Se cambian en `brave://extensions/sh
 | Soltar un `.srt`, `.ass`, `.vtt` o `.lrc` sobre el video | Cargar subtítulos o letra |
 | Botón **あ** sobre el video | Sincronía, carteles, Jimaku y ajustes |
 | Botón **?** | Esta ayuda dentro de la extensión |
+| Panel あ → «Pantalla completa con Kotoba» | Pantalla completa del reproductor con los subtítulos clicables |
+| Icono → «Desactivar Kotoba en (sitio)» | Apagar o encender Kotoba en ese sitio |

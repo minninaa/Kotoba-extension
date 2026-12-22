@@ -19,3 +19,7 @@
 **¿Funciona en sitios de anime con reproductor incrustado (AnimeAV1 y similares)?** Sí. Dale play desde el reproductor del sitio y Kotoba seguirá ese video. Si el video ya trae español dibujado en la imagen, usa en el panel あ «Este video ya trae español: solo japonés arriba».
 
 **¿Funciona en Linux?** Sí, en Brave, Chrome, Chromium, Opera, Edge o Vivaldi. Opera GX no existe para Linux. La ventana de «audio del sistema» solo ofrece el micrófono en Linux.
+
+**¿Puedo apagar Kotoba en un sitio?** Sí: icono de Kotoba → «Desactivar Kotoba en (sitio)», o panel あ → Acciones. Se recuerda por sitio y se vuelve a activar desde el mismo botón del icono.
+
+**En pantalla completa los subtítulos no responden al mouse (por ejemplo en Mac).** Algunos sitios ponen a pantalla completa solo el video, y el navegador no deja recibir clics encima. Sal con Esc y usa «Pantalla completa con Kotoba» en el panel あ: pone a pantalla completa todo el reproductor y los subtítulos sí responden.

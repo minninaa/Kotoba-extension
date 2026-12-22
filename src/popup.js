@@ -9,6 +9,10 @@ $('#t').textContent = st?.label || 'Kotoba';
 if (st?.prog) setTimeout(() => { $('#s').textContent = st.prog; });
 $('#s').textContent = st?.label ? st.src || 'Sin texto en japonés todavía. Escucha el audio o carga un archivo desde el botón あ del reproductor.' : 'Abre un video o una canción. Si la página ya estaba abierta al instalar, recárgala. «Leer carteles» sirve en cualquier página.';
 document.querySelector('[data-a=read]').textContent = st?.read ? 'Salir del modo lectura' : 'Leer esta página: clic en palabras';
+const site = await chrome.tabs.sendMessage(tab.id, { op: 'site' }, { frameId: 0 }).catch(() => null);
+const sb = $('#site');
+if (site) { sb.hidden = false; sb.textContent = `${site.off ? 'Activar' : 'Desactivar'} Kotoba en ${site.host.replace(/^www\./, '')}`; if (site.off) { $('#s').textContent = 'Kotoba está desactivado en este sitio.'; document.querySelectorAll('.a .btn:not(#site):not([data-a=lib])').forEach(b => { b.disabled = true; }); } }
+sb.onclick = async () => { const { off = [] } = await chrome.storage.local.get('off'); await chrome.storage.local.set({ off: site.off ? off.filter(x => x !== site.host) : [...new Set([...off, site.host])] }); if (site.off) chrome.tabs.reload(tab.id); close(); };
 let on = !!st?.asr; const lab = () => { $('[data-a=listen]').textContent = on ? 'Dejar de escuchar' : 'Escuchar el audio en japonés'; }; lab();
 document.querySelector('.a').onclick = async e => {
   const a = e.target.dataset.a; if (!a) return;

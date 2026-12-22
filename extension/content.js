@@ -1352,7 +1352,10 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
     $ = (q2) => root.querySelector(q2);
     document.documentElement.append(host);
     lift();
-    document.addEventListener("fullscreenchange", lift);
+    document.addEventListener("fullscreenchange", () => {
+      lift();
+      checkFsClicks();
+    });
     for (const t of ["keydown", "keyup", "keypress"]) host.addEventListener(t, (e) => {
       e.stopPropagation();
       if (e.key === "Escape" && t === "keydown") closePanel();
@@ -1412,6 +1415,33 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
       e.target.value = "";
       if (f) loadFile(f);
     };
+  }
+  function playerBox() {
+    const v = media.el.getBoundingClientRect();
+    let best = media.el.parentElement, el = best;
+    while (el && el !== document.body && el !== document.documentElement) {
+      const r = el.getBoundingClientRect();
+      if (r.width > v.width * 1.3 || r.height > v.height * 1.5) break;
+      best = el;
+      el = el.parentElement;
+    }
+    return best;
+  }
+  function kotobaFullscreen() {
+    if (document.fullscreenElement) return document.exitFullscreen();
+    playerBox()?.requestFullscreen().catch((e) => toast("No se pudo poner en pantalla completa: " + e.message));
+  }
+  var fsWarned = 0;
+  function checkFsClicks() {
+    const fs = document.fullscreenElement;
+    if (!fs || !media?.el) return;
+    setTimeout(() => {
+      const f = $(".fab").getBoundingClientRect(), hit = document.elementFromPoint(f.left + f.width / 2, f.top + f.height / 2);
+      if ((hit !== host || fs instanceof HTMLMediaElement) && Date.now() - fsWarned > 6e4) {
+        fsWarned = Date.now();
+        toast("Esta pantalla completa del sitio no me deja recibir clics. Sal con Esc y usa \xABPantalla completa con Kotoba\xBB en el panel \u3042.");
+      }
+    }, 400);
   }
   var lift = () => {
     const fs = document.fullscreenElement, parent2 = fs && !(fs instanceof HTMLMediaElement) && !(fs instanceof HTMLIFrameElement) ? fs : document.documentElement;
@@ -1539,6 +1569,7 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
         <div class="acts">${[-5, -1, -0.5].map((d) => h`<button class="btn" data-a="off" data-d="${d}">Más temprano ${String(-d).replace(".", ",")} s</button>`)}${[0.5, 1, 5].map((d) => h`<button class="btn" data-a="off" data-d="${d}">Más tarde ${String(d).replace(".", ",")} s</button>`)}<button class="btn" data-a="off" data-d="0">Restablecer</button></div>` : ""}
       ${vid?.kind !== "song" ? h`<div class="acts"><button class="btn" data-a="hard">${hard() ? "Mostrar tambi\xE9n el espa\xF1ol de Kotoba" : "Este video ya trae espa\xF1ol: solo japon\xE9s arriba"}</button></div>` : ""}
       <h4>Acciones</h4>
+      <div class="acts">${media?.el ? h`<button class="btn" data-a="fs">${document.fullscreenElement ? "Salir de pantalla completa" : "Pantalla completa con Kotoba"}</button>` : ""}<button class="btn" data-a="siteoff">Desactivar Kotoba en ${SITE_HOST.replace(/^www\./, "")}</button></div>
       <div class="acts"><button class="btn" data-a="study">Estudiar el capítulo completo</button><button class="btn" data-a="on">${S.on ? "Ocultar subt\xEDtulos" : "Mostrar subt\xEDtulos"}</button>${media?.music ? "" : h`<button class="btn" data-a="signs">Leer carteles</button>`}<button class="btn" data-a="region">Leer una zona</button>${vid?.kind === "anime" ? h`<button class="btn" data-a="jimaku">Subtítulos de Jimaku</button>` : ""}<button class="btn" data-a="file">Cargar ${vid?.kind === "song" ? "letra .lrc" : "subt\xEDtulos"}</button>${vid?.kind === "song" ? h`<button class="btn" data-a="lyrics">Buscar letra</button>` : ""}<button class="btn" data-a="lines">Ver todas las líneas</button><button class="btn" data-a="lib">Abrir biblioteca</button></div>
 
       <h4>Ajustes de los subtítulos</h4><div class="st"></div>`);
@@ -1655,7 +1686,14 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
     else if (a === "lines") openPanel("lines");
     else if (a === "lib") call("library", { hash: panel === "help" ? "#ayuda" : vid ? "#ver/" + encodeURIComponent(vid.id) : "" });
     else if (a === "help") openPanel("help");
-    else if (a === "hard") {
+    else if (a === "siteoff") {
+      offHosts = [.../* @__PURE__ */ new Set([...offHosts, SITE_HOST])];
+      chrome.storage.local.set({ off: offHosts });
+      sleep();
+    } else if (a === "fs") {
+      closePanel();
+      kotobaFullscreen();
+    } else if (a === "hard") {
       toggleHard();
       openPanel("menu");
     } else if (a === "paste") openPanel("paste");
@@ -2012,6 +2050,7 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
     }));
   }
   document.addEventListener("mouseup", (e) => {
+    if (isOff()) return;
     if (host && e.composedPath().includes(host)) return;
     setTimeout(() => {
       root?.querySelector(".selb")?.remove();
@@ -2059,6 +2098,7 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
     }
   }
   document.addEventListener("click", (e) => {
+    if (isOff()) return;
     if (!(readMode || e.altKey) || e.button || host && e.composedPath().includes(host) || getSelection().toString().trim()) return;
     if (!e.altKey && e.target.closest?.("a,button,input,textarea,select,[contenteditable],[role=button]")) return;
     const hit = wordAt(e.clientX, e.clientY);
@@ -2100,7 +2140,36 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
   var wasPaused = true;
   var lastPos = 0;
   var missing = 0;
+  var SITE_HOST = (() => {
+    const a = location.ancestorOrigins;
+    try {
+      return new URL(a?.length ? a[a.length - 1] : location.origin).hostname;
+    } catch {
+      return location.hostname;
+    }
+  })();
+  var offHosts = [];
+  var isOff = () => offHosts.includes(SITE_HOST);
+  chrome.storage.local.get("off").then((r) => {
+    offHosts = r.off || [];
+  });
+  function sleep() {
+    if (!root) return;
+    stopAl();
+    hideNative(false);
+    closePanel();
+    cur = null;
+    curKey = "";
+    signs = [];
+    drawSigns();
+    draw();
+    $(".fab").style.top = "-99px";
+    $(".prog").hidden = true;
+    CSS.highlights?.delete("kotoba");
+    rect = null;
+  }
   async function tick() {
+    if (isOff()) return;
     if (MUSIC) {
       postMessage({ kotoba: "media" }, location.origin);
       media = song ? musicMedia : null;
@@ -2241,6 +2310,11 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
     if (m.op === "asr") return void onAsr(m);
     if (m.op === "full") return void onFull(m);
     if (m.op === "subfile") return void onSubfile(m.url);
+    if (m.op === "site") {
+      if (TOP) reply({ host: SITE_HOST, off: isOff() });
+      return;
+    }
+    if (isOff() && m.op !== "status") return;
     if (m.op === "status") {
       if (!media && TOP) {
         setTimeout(() => reply({ read: readMode }), 400);
@@ -2270,6 +2344,10 @@ de-are|1|\uFF5E\u3067\u3042\u308C|sea\u2026 lo que sea|Concesi\xF3n formal.|=\u3
     }
   });
   chrome.storage.onChanged.addListener((c) => {
+    if (c.off) {
+      offHosts = c.off.newValue || [];
+      if (isOff()) sleep();
+    }
     if (c.settings) {
       S = { ...DEFAULTS, ...c.settings.newValue };
       if (root) {
